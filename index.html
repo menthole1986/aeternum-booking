@@ -49,6 +49,13 @@ main > .screen{width:100%;animation:rise .4s ease both}
 .linkbtn{background:none;border:0;padding:6px 0;color:var(--dim);font-size:clamp(11px,calc(.75*var(--u)),calc(13px*var(--k)));letter-spacing:.26em;font-weight:600;cursor:pointer;text-transform:uppercase;text-decoration:none}
 .linkbtn:hover{color:var(--ink)}
 .top-actions{display:flex;align-items:center;gap:clamp(14px,calc(1.4*var(--u)),calc(26px*var(--k)))}
+/* Přepínač jazyka. Stejné rozměry a stejné chování jako na kalkulačce
+   (.lang-toggle / .lang-btn), jen dvě tlačítka a barvy ze světlé palety. */
+.lang-toggle{display:flex;align-items:center;gap:6px;flex:none}
+.lang-btn{background:rgba(255,255,255,.5);border:1px solid var(--line2);color:var(--dim);
+  font-size:11px;font-weight:700;letter-spacing:1px;padding:4px 10px;border-radius:6px;
+  cursor:pointer;font-family:inherit;transition:all .2s;line-height:1.3}
+.lang-btn.active,.lang-btn:hover{background:rgba(255,255,255,.92);border-color:rgba(20,20,20,.45);color:var(--ink)}
 
 .eyebrow{display:inline-block;font-size:clamp(11px,calc(.85*var(--u)),calc(16px*var(--k)));font-weight:600;letter-spacing:.34em;text-transform:uppercase;background:var(--grad-text);-webkit-background-clip:text;background-clip:text;color:transparent}
 .h-l{margin:clamp(10px,calc(1*var(--u)),calc(18px*var(--k))) 0 0;font-size:clamp(30px,calc(3.75*var(--u)),calc(72px*var(--k)));font-weight:700;line-height:1.12;letter-spacing:-.012em}
@@ -246,6 +253,16 @@ h3.grad,.h3grad{display:block;width:fit-content;align-self:flex-start;background
 @media (max-width:560px){
   /* hlavička na malém telefonu: necháváme jen novou rezervaci, odkaz na web je v patičce */
   .top-actions a.linkbtn{display:none}
+  .top{gap:12px}
+  .top-actions{gap:12px}
+}
+@media (max-width:400px){
+  /* Na úzkém telefonu se logo, přepínač a „nová rezervace" na jeden řádek
+     nevejdou. Hlavička se proto zalomí: logo nahoře, pod ním přepínač vlevo
+     a nová rezervace vpravo. Přepínač si nechává svoje rozměry, aby vypadal
+     stejně jako na ostatních stránkách. */
+  .top{flex-wrap:wrap;row-gap:10px}
+  .top-actions{width:100%;justify-content:space-between}
 }
 
 /* ── mobilní ergonomie ── */
@@ -431,8 +448,12 @@ html,body{background:var(--ground);color:var(--ink)}
     <div class="logo" aria-label="Aeternum Clinic"><svg aria-hidden="true"><use href="#logoMark"/></svg>
       <div class="wm"><b>AETERNUM</b><span>CLINIC</span></div></div>
     <div class="top-actions">
-      <button type="button" class="linkbtn" data-act="restart">Nová rezervace</button>
-      <a class="linkbtn" href="https://www.aeternumclinic.cz">Zpátky na web ›</a>
+      <div class="lang-toggle" role="group" aria-label="Jazyk / Language">
+        <button type="button" class="lang-btn active" id="lang-cs" data-lang="cs">CS</button>
+        <button type="button" class="lang-btn" id="lang-en" data-lang="en">EN</button>
+      </div>
+      <button type="button" class="linkbtn" id="restartBtn" data-act="restart">Nová rezervace</button>
+      <a class="linkbtn" id="siteLink" href="https://www.aeternumclinic.cz">Zpátky na web ›</a>
     </div>
   </header>
   <main><div class="screen"><div class="split">
@@ -446,7 +467,7 @@ html,body{background:var(--ground);color:var(--ink)}
     </div>
     <div class="panel" id="panel"></div>
   </div></div></main>
-  <div class="disclaimer">Aeternum Clinic, My Design Creatives s.r.o., IČO 07162235, Chlumčanského 497/5, 180 00 Praha 8<br>info@aeternumclinic.cz, +420 775 481 700<br><a href="https://www.aeternumclinic.cz" target="_blank" rel="noopener" style="color:var(--dim)">aeternumclinic.cz</a><br><a href="https://www.aeternumclinic.cz/terms-conditions" target="_blank" rel="noopener" style="color:var(--dim)">Zásady zpracování osobních údajů</a></div>
+  <div class="disclaimer">Aeternum Clinic, My Design Creatives s.r.o., IČO 07162235, Chlumčanského 497/5, 180 00 Praha 8<br>info@aeternumclinic.cz, +420 775 481 700<br><a href="https://www.aeternumclinic.cz" target="_blank" rel="noopener" style="color:var(--dim)">aeternumclinic.cz</a><br><a id="gdprLink" href="https://www.aeternumclinic.cz/terms-conditions" target="_blank" rel="noopener" style="color:var(--dim)">Zásady zpracování osobních údajů</a></div>
 </div>
 
 <script>
@@ -459,17 +480,36 @@ html,body{background:var(--ground);color:var(--ink)}
    ========================================================================== */
 
 const URLP = new URLSearchParams(location.search);
+
+/* ==========================================================================
+   Jazyk
+   Dvě hodnoty, `cs` a `en`; cokoliv jiného i prázdno je čeština. Jazyk se
+   neodvozuje z prohlížeče ani z IP adresy. `?lang=en` v adrese přebíjí
+   uloženou volbu: odkaz ze screeningu i z e-mailu nese jazyk klienta.
+   Překlady jsou na jednom místě (`T` pod CFG) a rozbalují se až při
+   vykreslení, přes `tr()`. Kdyby se vybíraly při načtení souboru, přepínač
+   by potom už nic nepřekreslil.
+   ========================================================================== */
+const LANGS = ['cs', 'en'];
+const langFromUrl = () => {
+  const v = String(URLP.get('lang') || '').trim().toLowerCase();
+  return LANGS.indexOf(v) >= 0 ? v : '';
+};
+let LANG = 'cs';
+const isEn = () => LANG === 'en';
+/* Jedno znění česky, druhé anglicky, vedle sebe. Funkce místo řetězce tam,
+   kde se do věty něco sází. */
+function tr(key, ...args) {
+  const pair = T[key];
+  if (!pair) return '';
+  const v = pair[isEn() ? 1 : 0];
+  return typeof v === 'function' ? v(...args) : v;
+}
+
 /* Úvodní věta v hlavičce. Mluví o podobách konzultace, takže se musí měnit
    spolu s `advisorEnabled` — natvrdo v HTML nabízela Marcela AI i ve chvíli,
    kdy ho volba pod ní vůbec neobsahovala. */
-function heroFineText() {
-  const spolecne = 'Konzultace s koordinátorem trvá ' + CFG.duration + ' minut, proběhne online nebo osobně v Praze ' +
-    'a rezervace je platná po uhrazení poplatku.';
-  return CFG.advisorEnabled
-    ? 'S AI konzultantem si můžete povídat hned po zaplacení ' + fmt(CFG.advisorPrice) + ' Kč a odkaz platí ' +
-      CFG.advisorHours + ' hodin. ' + spolecne + ' Obě částky Vám odečteme z první platby za program.'
-    : spolecne + ' Částku Vám odečteme z první platby za program.';
-}
+function heroFineText() { return tr(CFG.advisorEnabled ? 'heroFineAdvisor' : 'heroFinePlain'); }
 
 const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycby5mSooRjSpT8CUoaQzhJLW60VzvJwva3e7nLnlLqDBG5FsKBdp70ykk9wO9fE5130p/exec',                                   // webová aplikace z aeternum_screening_apps_script.gs
@@ -523,12 +563,583 @@ const CFG = {
   pollMs: 8000
 };
 
+/* ==========================================================================
+   Překlady
+   Jedno místo pro celou stránku. V každém řádku stojí obě znění vedle sebe,
+   [česky, anglicky], aby nešlo změnit jedno bez druhého. Kde se do věty něco
+   sází, je to funkce: vyhodnotí se až při vykreslení, ne při načtení souboru.
+   Anglická věta se neskládá z kusů po česku; kde čeština skloňuje nebo má
+   dvojtvar typu „Přečetl(a)", je anglická věta napsaná vlastním způsobem.
+   ========================================================================== */
+const T = {
+  /* ── hlavička, patička, titulek stránky ── */
+  navRestart: ['Nová rezervace', 'New booking'],
+  navSite: ['Zpátky na web ›', 'Back to the website ›'],
+  footGdpr: ['Zásady zpracování osobních údajů', 'Personal data protection policy'],
+  titleConsult: ['Vstupní konzultace · Aeternum Clinic', 'Initial consultation · Aeternum Clinic'],
+  titleExam: ['Lékařské vyšetření · Aeternum Clinic', 'Medical examination · Aeternum Clinic'],
+  metaDesc: ['Rezervace vstupní konzultace v Aeternum Clinic. Vyberte si termín online nebo osobně v Praze.',
+    'Book an initial consultation at Aeternum Clinic. Choose a slot online or in person in Prague.'],
+
+  /* ── levý sloupec: vstupní konzultace ── */
+  heroStepConsult: ['V případě, že si nejste jisti', 'If you are not sure yet'],
+  heroTitleConsult: ['Vstupní<br><span class="light">konzultace</span>',
+    'Initial<br><span class="light">consultation</span>'],
+  heroBulConsult: [
+    ['Seznámení s terapií redukce hmotnosti', 'Zodpovězení nejčastějších dotazů', 'Měření InBody',
+      'Příprava podkladů a dokumentace pro lékařské vyšetření', 'Žádanka na odběr krve'],
+    ['An introduction to weight reduction therapy', 'Answers to the questions clients ask most often',
+      'InBody body composition measurement',
+      'Preparation of your records and documents for the medical examination',
+      'A lab request form for your blood draw']
+  ],
+  heroFineCommon: [
+    () => 'Konzultace s koordinátorem trvá ' + CFG.duration + ' minut, proběhne online nebo osobně v Praze ' +
+      'a rezervace je platná po uhrazení poplatku.',
+    () => 'The consultation with a care coordinator takes ' + CFG.duration + ' minutes and is held online or ' +
+      'in person in Prague. The booking becomes valid once the fee has been paid.'
+  ],
+  heroFinePlain: [
+    () => tr('heroFineCommon') + ' Částku Vám odečteme z první platby za program.',
+    () => tr('heroFineCommon') + ' We deduct the amount from your first payment for the programme.'
+  ],
+  heroFineAdvisor: [
+    () => 'S AI konzultantem si můžete povídat hned po zaplacení ' + money(CFG.advisorPrice) + ' a odkaz platí ' +
+      CFG.advisorHours + ' hodin. ' + tr('heroFineCommon') + ' Obě částky Vám odečteme z první platby za program.',
+    () => 'You can start talking to the AI consultant as soon as you have paid ' + money(CFG.advisorPrice) +
+      ', and the link stays valid for ' + CFG.advisorHours + ' hours. ' + tr('heroFineCommon') +
+      ' We deduct both amounts from your first payment for the programme.'
+  ],
+  heroStep2Eyebrow: ['Co Vás čeká pak', 'What comes next'],
+  heroStep2Notice: [
+    () => 'Pro posouzení vhodnosti terapie je nutné vstupní vyšetření krve, jehož výsledky bude mít lékař ' +
+      'k dispozici, až se s Vámi setká osobně nebo online. Cena za odběr i vyšetření je ' + money(CFG.examPrice) +
+      '. Když si vezmete vstupní konzultaci, hradí se tato částka až po ní. Když ji přeskočíte, platí se rovnou ' +
+      'při objednání k lékaři.',
+    () => 'To judge whether the therapy is suitable for you, an initial blood test is required. The doctor will ' +
+      'have the results in front of them when you meet, in person or online. The blood draw and the examination ' +
+      'together cost ' + money(CFG.examPrice) + '. If you take the initial consultation, you pay this amount ' +
+      'after it. If you skip the consultation, you pay when you book the doctor.'
+  ],
+  heroStep2Reassure: [
+    '<b>Ze screeningu nemusíte mít žádné obavy.</b> Ověřujeme jím, že je pro Vás terapie bezpečná a v jaké dávce začít.',
+    '<b>There is nothing to worry about in the initial screening.</b> It confirms that the therapy is safe for you and which dose to start with.'
+  ],
+
+  /* ── levý sloupec: lékařské vyšetření ── */
+  heroStepExam: ['Druhý krok', 'Step two'],
+  heroTitleExam: ['Lékařské<br><span class="light">vyšetření</span>',
+    'Medical<br><span class="light">examination</span>'],
+  heroLeadExam: ['Vstupní screening u lékaře, který:', 'The initial screening with a doctor, who will:'],
+  heroBulExam: [
+    ['Projde s Vámi výsledky krevních testů', 'Posoudí vhodnost terapie a nastaví dávkování',
+      'Vystaví recept a plán sledování'],
+    ['Go through your blood test results with you', 'Assess whether the therapy is suitable and set your dose',
+      'Issue your prescription and a monitoring plan']
+  ],
+  heroFineExam: [
+    'Cena zahrnuje odběr krve v Synlabu i lékařské vyšetření. Vyšetření trvá 40 minut a může proběhnout online nebo osobně v Praze. '
+      + 'Žádanku na odběr Vám pošleme hned po úhradě. Na odběr si musíte osobně zajít na odběrové místo a výsledky bývají obvykle do 48 hodin, '
+      + 'takže doporučujeme jít alespoň 3–4 dny před vyšetřením; když to nestíháte, zvolte radši pozdější termín vyšetření. '
+      + 'Vřele doporučujeme zajistit si k němu i analýzu složení těla, měření na InBody nebo podobném přístroji. '
+      + 'Povinná není, ale pomůže nám Váš případ posoudit výrazně přesněji: uvidíme poměr svalů a tuku, ne jen číslo na váze. '
+      + 'Dělají ji například fitness centra nebo i některé polikliniky; sami ji zatím provádíme jenom osobně v ordinaci.',
+    'The price covers both the blood draw at Synlab and the medical examination. The examination takes 40 minutes and can be held online or in person in Prague. '
+      + 'We send you the lab request form as soon as your payment arrives. You go to a collection point in person for the blood draw and results usually come back within 48 hours, '
+      + 'so we recommend going at least 3 to 4 days before the examination; if that is too tight, choose a later examination slot. '
+      + 'We also warmly recommend arranging a body composition analysis, measured on an InBody or a similar device. '
+      + 'It is not compulsory, but it lets us assess your case far more precisely: we see the ratio of muscle to fat, not just a number on the scales. '
+      + 'Fitness centres and some medical centres offer it; we only do it ourselves in person at the clinic.'
+  ],
+
+  /* ── ověřování platby ── */
+  verifyEyebrow: ['Zpracováváme platbu', 'Processing your payment'],
+  verifyTitle: ['Ještě chviličku', 'Just a moment'],
+  verifyLead: ['Ověřujeme platbu a potvrzujeme Váš termín. Nezavírejte prosím tuto stránku.',
+    'We are checking your payment and confirming your slot. Please do not close this page.'],
+  verifySteps: [
+    ['Platba přijata', 'Potvrzujeme termín v kalendáři', 'Posíláme potvrzení na e-mail'],
+    ['Payment received', 'Confirming your slot in the calendar', 'Sending the confirmation to your email']
+  ],
+
+  /* ── zaplacená AI konzultace ── */
+  okPaid: ['Zaplaceno', 'Paid'],
+  advReadyTitle: ['Konzultace je připravená', 'Your consultation is ready'],
+  advReadyLead: [
+    () => esc(CFG.advisorName) + ' na Vás čeká. Nemusíte hned, odkaz platí ' + CFG.advisorHours +
+      ' hodin a během nich se ke konzultaci můžete vracet.',
+    () => esc(CFG.advisorName) + ' is waiting for you. There is no need to start now: the link stays valid for ' +
+      CFG.advisorHours + ' hours and you can come back to the consultation at any point in that time.'
+  ],
+  advStartBtn: ['Spustit konzultaci', 'Start the consultation'],
+  advLinkByMail: [
+    e => 'Odkaz Vám posíláme e-mailem na <b style="color:var(--ink)">' + esc(e) + '</b>.',
+    e => 'We are sending the link to <b style="color:var(--ink)">' + esc(e) + '</b>.'
+  ],
+  advPaidFine: [
+    e => 'Odkaz i doklad o platbě máme poslané na ' + esc(e) + '. Částku Vám odečteme z první platby za program.',
+    e => 'We have sent the link and the receipt to ' + esc(e) + '. We deduct the amount from your first payment for the programme.'
+  ],
+
+  /* ── zaplacený termín ── */
+  okConfirmed: ['Potvrzeno', 'Confirmed'],
+  paidTitleSlot: ['Termín je Váš', 'Your slot is confirmed'],
+  paidTitleNoSlot: ['Platba dorazila', 'Your payment has arrived'],
+  paidWhen: [
+    (d, typ) => dateLong(d) + ', ' + hhmm(d) + ', ' + (typ === 'online' ? 'online' : 'osobně v Praze') + '.',
+    (d, typ) => dateLong(d) + ', ' + hhmm(d) + ', ' + (typ === 'online' ? 'online' : 'in person in Prague') + '.'
+  ],
+  paidLead: [
+    e => 'Potvrzení a pozvánku do kalendáře jsme poslali na <b style="color:var(--ink)">' + esc(e) +
+      '</b>. Den před ' + (isExam() ? 'vyšetřením' : 'konzultací') + ' Vám přijde SMS připomínka.',
+    e => 'We have sent the confirmation and a calendar invitation to <b style="color:var(--ink)">' + esc(e) +
+      '</b>. You will get an SMS reminder the day before your ' + (isExam() ? 'examination' : 'consultation') + '.'
+  ],
+  paidIntakeBtn: ['Pokračovat na vstupní dotazník', 'Continue to the intake questionnaire'],
+  paidIntakeFine: ['Zbývá poslední krok, bez něj nemůžeme připravit žádanku ani podklady pro lékaře.',
+    'One last step is left. Without it we cannot prepare the lab request form or the records for the doctor.'],
+  manageLinkBtn: ['Přesunout nebo zrušit termín', 'Reschedule or cancel the slot'],
+
+  /* ── výběr formy a druhu ── */
+  examPanelTitle: ['Lékařské vyšetření', 'Medical examination'],
+  ariaExamForm: ['Forma vyšetření', 'Format of the examination'],
+  optOnline: ['Online', 'Online'],
+  optInPerson: ['Osobně v Praze', 'In person in Prague'],
+  examPickForm: ['Vyberte formu vyšetření a ukážu Vám volné termíny.',
+    'Choose the format of the examination and I will show you the available slots.'],
+  backToConsultAsk: ['Raději si to nejdřív projdeme? ', 'Would you rather go through it with us first? '],
+  backToConsultLink: ['Zpět na vstupní konzultaci ›', 'Back to the initial consultation ›'],
+  consultPanelTitle: ['Vstupní konzultace', 'Initial consultation'],
+  consultPickForm: ['Vyberte si podobu konzultace a ukážu Vám, jak dál.',
+    'Choose the form of consultation and I will show you what happens next.'],
+  ariaConsultForm: ['Podoba konzultace', 'Form of consultation'],
+  advisorSoonTitleAttr: ['Zatím jen k nahlédnutí, objednat ho ještě nejde',
+    'Something to read about for now; booking is not open yet'],
+  soonBadge: ['připravujeme', 'coming soon'],
+  optCoordOnline: ['Konzultant online', 'Coordinator online'],
+  optCoordPrague: ['Konzultant v Praze', 'Coordinator in Prague'],
+  skipHead: ['Už máte jasno a konzultaci nepotřebujete?', 'Already decided and do not need a consultation?'],
+  skipBtn: [
+    () => 'Objednejte se rovnou k lékaři za ' + money(CFG.examPrice),
+    () => 'Book the doctor straight away for ' + money(CFG.examPrice)
+  ],
+  skipFine: [
+    'Vstupní konzultaci tím přeskočíte. Budeme ale potřebovat celý dotazník včetně rodného čísla, bez něj laboratoř žádanku na odběr nevystaví.',
+    'You will skip the initial consultation. We will still need the full questionnaire, including your Czech personal identification number (rodné číslo); without it the laboratory will not issue the lab request form.'
+  ],
+
+  /* ── cena ── */
+  unitMinutes: [n => n + ' minut', n => n + ' minutes'],
+  examPriceNote: ['Zahrnuje odběr krve v Synlabu i lékařské vyšetření. Osvobozeno od DPH.',
+    'Covers the blood draw at Synlab and the medical examination. Exempt from VAT.'],
+  advisorNow: ['hned teď', 'right away'],
+  deductNote: ['Částku Vám odečteme z první platby za program.',
+    'We deduct the amount from your first payment for the programme.'],
+
+  /* ── konzultace s koordinátorem ── */
+  coordBlock: [
+    () => `<p><b>Co na konzultaci projdeme.</b> ${CFG.duration} minut s odborným koordinátorem na redukci
+      hmotnosti a zdravý životní styl, online nebo osobně v Praze. Projdeme detaily, jak terapie
+      probíhá, a programy péče.</p>
+    <p>Zeptáte se na cokoli, co Vás zajímá, a doplníme to, co lékař potřebuje vědět před
+      vyšetřením. O vhodnosti terapie rozhoduje vždycky lékař.</p>
+    <p>Na konci konzultace Vás objednáme k <b>lékařskému vyšetření</b> a pošleme Vám
+      <b>žádanku na odběr krve</b> a klientskou dokumentaci.</p>`,
+    () => `<p><b>What we go through in the consultation.</b> ${CFG.duration} minutes with a coordinator who
+      specialises in weight reduction and a healthy lifestyle, online or in person in Prague. We go through how
+      the therapy works in detail, and through the care programmes.</p>
+    <p>You can ask about anything you like, and we add what the doctor needs to know before the examination.
+      Whether the therapy is suitable is always the doctor’s decision.</p>
+    <p>At the end of the consultation we book you in for the <b>medical examination</b> and send you a
+      <b>lab request form for your blood draw</b> together with your client documentation.</p>`
+  ],
+
+  /* ── AI konzultant ── */
+  advisorBlock: [
+    () => `<p><b>Nenechte se zmást. Žádné obecné odpovědi.</b> ${esc(CFG.advisorName)} je vysoce inteligentní digitální dvojče našeho reálného konzultanta, které si sám vyškolil podle svých vlastních zkušeností a konzultací s klienty.</p>
+    <p>Konzultace trvá zhruba 30 minut a je <b>individuální</b>: pracuje s Vašimi skutečnými čísly z tohohle screeningu a na jejich základě Vám připraví konkrétní návrh programu péče i s cenou. I proto je zpoplatněná. Spustí se hned po zaplacení a platí ${CFG.advisorHours} hodin, takže když zrovna spěcháte, nevadí: během té doby se k ní můžete vrátit a projít si ji znovu.</p>
+    <p>Živého konzultanta přitom <b>plnohodnotně nahrazuje</b>. Projdete to samé a na stejné úrovni a můžete se ptát na všechno, na co byste se eventuálně zeptali naživo. Je připravený téměř na všechno.</p>
+    <p>Rozdíl je jenom v tom, že nečekáte na volný termín. O vhodnosti terapie ale vždycky rozhoduje lékař.</p>
+    <p><b>Konzultace nekončí povídáním.</b> Na jejím konci Vás čeká to samé co po konzultaci s živým koordinátorem. Objedná Vás k <b>lékařskému vyšetření</b> a pošleme Vám <b>žádanku na odběr krve</b>. K tomu od něj dostanete klientskou dokumentaci, sestavenou podle toho, na čem se spolu během konzultace domluvíte.</p>
+`,
+    () => `<p><b>Do not be misled. No generic answers.</b> ${esc(CFG.advisorName)} is a highly capable digital twin of our own coordinator, trained by him on his own experience and on real consultations with clients.</p>
+    <p>The consultation takes about 30 minutes and is <b>tailored to you</b>: it works with your real numbers from this screening and builds a specific proposal for a care programme, with the price. That is also why there is a fee for it. It starts as soon as you have paid and stays valid for ${CFG.advisorHours} hours, so being short of time now is not a problem: you can come back to it and go through it again.</p>
+    <p>It is a <b>full replacement</b> for the live coordinator. You cover the same ground at the same level and you can ask anything you would ask in person. It is prepared for almost everything.</p>
+    <p>The only difference is that you do not wait for a free slot. Whether the therapy is suitable is still always the doctor’s decision.</p>
+    <p><b>The consultation does not end with talking.</b> What follows is the same as after a consultation with a live coordinator. It books you in for the <b>medical examination</b> and we send you a <b>lab request form for your blood draw</b>. You also receive client documentation from him, put together from what the two of you agree during the consultation.</p>
+`
+  ],
+  advisorNeedScreening: [
+    () => `<p class="fine">Konzultace navazuje na vyplněný e-screening: ${esc(CFG.advisorName)} mluví o Vašich konkrétních číslech. Vyplňte ho prosím nejdřív, nebo si vyberte konzultanta.</p>`,
+    () => `<p class="fine">The consultation builds on a completed e-screening: ${esc(CFG.advisorName)} talks about your own numbers. Please complete the screening first, or choose a live coordinator instead.</p>`
+  ],
+  advisorSoonNote: [
+    () => `<b>${esc(CFG.advisorName)} se ještě dolaďuje</b>, objednat si ho zatím nejde,
+    chtěli jsme ale, abyste dopředu věděli, co Vás u něj čeká. Než ho spustíme, provede Vás vstupní
+    konzultací živý koordinátor péče; stačí si výš vybrat online nebo osobně v Praze.`,
+    () => `<b>${esc(CFG.advisorName)} is still being fine-tuned</b> and cannot be booked yet, but we wanted you
+    to know in advance what to expect from him. Until we launch him, a live care coordinator will take you
+    through the initial consultation; just choose online or in person in Prague above.`
+  ],
+
+  /* ── termíny ── */
+  slotsLoading: ['Hledám volné termíny v kalendáři…', 'Looking for available slots in the calendar…'],
+  slotsEmpty: [
+    () => `<b style="color:var(--ink)">Volné termíny jsou právě vyčerpané.</b> Zavolejte nám na ${esc(tel(CFG.phone))} nebo napište na <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a> a termín Vám najdeme a rezervujeme po telefonu.`,
+    () => `<b style="color:var(--ink)">All slots are taken at the moment.</b> Call us on ${esc(tel(CFG.phone))} or write to <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a> and we will find a slot for you and book it over the phone.`
+  ],
+  ariaDay: ['Den', 'Day'],
+  ariaTime: ['Čas', 'Time'],
+
+  /* ── formulář ── */
+  pickedAdvisor: [
+    () => `Konzultace s <b>${esc(CFG.advisorWith)}</b> za <b>${money(CFG.advisorPrice)}</b>, bez čekání na termín`,
+    () => `A consultation with <b>${esc(CFG.advisorName)}</b> for <b>${money(CFG.advisorPrice)}</b>, with no waiting for a slot`
+  ],
+  pickedSlot: [
+    d => `Vybráno: <b>${DOW[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.</b> v <b>${hhmm(d)}</b>`,
+    d => `Selected: <b>${DOW_EN[d.getDay()]} ${d.getDate()} ${MON_EN[d.getMonth()]}</b> at <b>${hhmm(d)}</b>`
+  ],
+  pickTimeFirst: ['Vyberte si čas výše a pak rezervaci potvrďte.',
+    'Choose a time above and then confirm your booking.'],
+  lblName: ['Jméno a příjmení', 'First name and surname'],
+  lblEmail: ['E-mail', 'Email'],
+  lblPhone: ['Telefon', 'Phone'],
+  lblStreet: ['Ulice a číslo popisné', 'Street and house number'],
+  lblCity: ['Město', 'Town or city'],
+  lblZip: ['PSČ', 'Postcode'],
+  formFineAdvisor: ['Adresu potřebujeme na daňový doklad, e-mail na odkaz ke konzultaci.',
+    'We need your address for the receipt and your email for the consultation link.'],
+  formFineSlot: [
+    () => 'Telefon potřebujeme na SMS připomínku 24 hodin před ' + (isExam() ? 'vyšetřením' : 'konzultací') +
+      ', adresu na daňový doklad.',
+    () => 'We need your phone number for the SMS reminder 24 hours before the ' +
+      (isExam() ? 'examination' : 'consultation') + ', and your address for the receipt.'
+  ],
+  consentBook: [
+    () => `Souhlasím se zpracováním uvedených údajů za účelem rezervace ${isExam() ? 'vyšetření' : 'konzultace'} a s tím, aby mě Aeternum Clinic v této věci kontaktovala. Více v <a href="${CFG.gdprUrl}" target="_blank" rel="noopener" style="color:var(--ink)">zásadách zpracování osobních údajů</a>.`,
+    () => `I agree to the processing of the details given above in order to book the ${isExam() ? 'examination' : 'consultation'}, and to Aeternum Clinic contacting me about it. More in the <a href="${CFG.gdprUrl}" target="_blank" rel="noopener" style="color:var(--ink)">personal data protection policy</a>.`
+  ],
+  consentNowAdvisor: [
+    'Chci konzultaci spustit hned po zaplacení. Beru na vědomí, že jakmile proběhne, peníze se už nevrací.',
+    'I want the consultation to start as soon as I have paid. I understand that once it has taken place, the fee is not refundable.'
+  ],
+  consentNowExam: [
+    'Chci, aby vyšetření proběhlo ve vybraném termínu. Beru na vědomí, že jakmile proběhne, peníze se už nevrací, a to ani když lékař terapii nedoporučí: zaplacené jsou krevní testy a posouzení lékařem, ne jejich výsledek.',
+    'I want the examination to take place in the slot I have chosen. I understand that once it has taken place, the fee is not refundable, not even if the doctor does not recommend the therapy: what I am paying for is the blood tests and the doctor’s assessment, not their outcome.'
+  ],
+  consentNowConsult: [
+    'Chci, aby konzultace proběhla ve vybraném termínu. Beru na vědomí, že jakmile proběhne, peníze se už nevrací.',
+    'I want the consultation to take place in the slot I have chosen. I understand that once it has taken place, the fee is not refundable.'
+  ],
+  consentTerms: [
+    () => `Přečetl(a) jsem si <a href="${esc(podminkyUrl())}" target="_blank" rel="noopener" style="color:var(--ink)">obchodní podmínky</a> a souhlasím s nimi.`,
+    () => `I have read the <a href="${esc(podminkyUrl())}" target="_blank" rel="noopener" style="color:var(--ink)">terms and conditions</a> and I agree to them.`
+  ],
+  bookBtnAdvisor: [() => 'Objednat za ' + money(CFG.advisorPrice), () => 'Book for ' + money(CFG.advisorPrice)],
+  bookBtnSlot: ['Rezervovat termín', 'Book the slot'],
+
+  /* ── údaje pro laboratoř ── */
+  labSecTitle: ['Údaje pro laboratoř', 'Details for the laboratory'],
+  labSecFine: [
+    'Bez nich laboratoř žádanku na odběr nevystaví. Rodné číslo posíláme jen jí, v e-mailech ho nikdy neuvádíme, a když rezervaci nezaplatíte, smažeme ho.',
+    'Without them the laboratory will not issue the lab request form. We pass your personal identification number to the laboratory only, we never put it in an email, and if you do not pay for the booking we delete it.'
+  ],
+  lblBirthDate: ['Datum narození', 'Date of birth'],
+  lblBirthNumber: ['Rodné číslo', 'Personal identification number (rodné číslo)'],
+  phBirthNumber: ['devět nebo deset číslic, bez lomítka', 'nine or ten digits, no slash'],
+  lblHeight: ['Výška (cm)', 'Height (cm)'],
+  lblWeight: ['Váha (kg)', 'Weight (kg)'],
+  consentLab: [
+    'Souhlasím, aby Aeternum Clinic předala tyto údaje smluvní laboratoři za účelem objednání odběru a provedení vyšetření.',
+    'I agree to Aeternum Clinic passing these details to its contracted laboratory in order to arrange the blood draw and carry out the tests.'
+  ],
+  errBirthDate: ['Vyplňte prosím datum narození.', 'Please fill in your date of birth.'],
+  errBirthNumber: ['Rodné číslo zadejte jako devět nebo deset číslic, bez lomítka a bez mezer.',
+    'Enter your personal identification number as nine or ten digits, without a slash and without spaces.'],
+  errHeight: ['Vyplňte prosím výšku v centimetrech.', 'Please fill in your height in centimetres.'],
+  errWeight: ['Vyplňte prosím váhu v kilogramech.', 'Please fill in your weight in kilograms.'],
+  errNoLabConsent: ['Bez souhlasu údaje laboratoři předat nemůžeme.',
+    'Without your consent we cannot pass the details to the laboratory.'],
+
+  /* ── lhůta na přesun a zrušení ── */
+  lhutaForfeits: [
+    n => `Termín si můžete přesunout nebo zrušit sami a zdarma, až do ${n} hodin před začátkem. Později už to nejde a uhrazená částka propadá.`,
+    n => `You can reschedule or cancel the slot yourself, free of charge, up to ${n} hours before it starts. After that it is no longer possible and the amount paid is forfeited.`
+  ],
+  lhutaMoved: [
+    n => `Termín si můžete přesunout nebo zrušit sami až do ${n} hodin před začátkem, později nám napište a posuneme ho. Uhrazená částka propadá jen tehdy, když se bez omluvy nedostavíte.`,
+    n => `You can reschedule or cancel the slot yourself up to ${n} hours before it starts; after that, write to us and we will move it. The amount paid is forfeited only if you do not turn up and do not let us know.`
+  ],
+
+  /* ── jak dlouho termín držíme ── */
+  holdSomeHours: ['několik hodin', 'for a few hours'],
+  holdUntilToday: [t => 'do ' + t, t => 'until ' + t],
+  holdUntilTomorrow: [t => 'do zítřka do ' + t, t => 'until ' + t + ' tomorrow'],
+
+  /* ── platba ── */
+  payEyebrow: ['Zbývá zaplatit', 'Still to pay'],
+  payTitleAdvisor: ['Konzultaci spustíte po zaplacení', 'The consultation starts once you have paid'],
+  payTitleSlot: ['Termín držíme pro Vás', 'We are holding the slot for you'],
+  summConsultation: ['Konzultace', 'Consultation'],
+  summSlot: ['Termín', 'Slot'],
+  summForm: ['Forma', 'Format'],
+  summOnline: ['Online', 'Online'],
+  summInPerson: ['Osobně', 'In person'],
+  summAmount: ['Částka', 'Amount'],
+  holdNoteAdvisor: [
+    () => `Po zaplacení prosím nezavírejte toto okno, odkaz ke konzultaci se otevře rovnou tady a zároveň Vám přijde e-mailem. Platí ${CFG.advisorHours} hodin, takže nic nespěchá.`,
+    () => `Please do not close this window after paying. The consultation link opens right here and also arrives by email. It stays valid for ${CFG.advisorHours} hours, so there is no hurry.`
+  ],
+  holdNoteSlot: [
+    x => `Po zaplacení prosím nezavírejte toto okno, čeká na Vás ještě krátký vstupní dotazník. Termín Vám držíme ${x}. Jakmile platba dorazí, pošleme Vám potvrzení a pozvánku do kalendáře.`,
+    x => `Please do not close this window after paying; a short intake questionnaire is still waiting for you. We are holding the slot ${x}. As soon as your payment arrives, we will send you a confirmation and a calendar invitation.`
+  ],
+  nextupTitle: ['Co se stane po zaplacení', 'What happens after you pay'],
+  nextupList: [
+    () => `<li>Obratem Vám e-mailem přijde <b>žádanka na odběr krve</b> a potvrzení termínu.</li>
+        <li>Spolu s tím dostanete klientskou dokumentaci: <b>informovaný souhlas</b>
+          a <b>návrh Smlouvy o zdravotní péči</b>. Podepisuje se v den lékařského vyšetření.</li>
+        <li>S žádankou zajdete na odběrové místo Synlab, nejpozději dva dny před vyšetřením. Výsledky bývají do 48 hodin.</li>
+        <li>Vyšetření trvá ${CFG.examDuration} minut. Lékař projde výsledky s Vámi a posoudí, jestli je terapie vhodná.</li>
+        <li>Když ji schválí, nastaví dávkování a vystaví recept. Při osobním vyšetření
+          dostanete léčivo rovnou u nás, hned po podpisu smlouvy, při online vyšetření
+          Vám obratem přijde e-recept.</li>`,
+    () => `<li>You will get the <b>lab request form for your blood draw</b> and the confirmation of your slot
+          by email straight away.</li>
+        <li>Along with it comes your client documentation: the <b>informed consent form</b> and a
+          <b>draft Healthcare Agreement</b>. These are signed on the day of the medical examination.</li>
+        <li>Take the lab request form to a Synlab collection point, at the latest two days before the
+          examination. Results usually come back within 48 hours.</li>
+        <li>The examination takes ${CFG.examDuration} minutes. The doctor goes through the results with you and
+          assesses whether the therapy is suitable.</li>
+        <li>If the doctor approves it, they set your dose and issue a prescription. At an in person examination
+          you receive the medication from us straight away, right after you sign the agreement; after an online
+          examination you receive an electronic prescription (eRecept), which you collect at any pharmacy
+          in Czechia.</li>`
+  ],
+  payChoose: ['Vyberte způsob platby', 'Choose how to pay'],
+  payCardHead: ['Kartou, Apple Pay nebo Google Pay', 'Card, Apple Pay or Google Pay'],
+  payCardTag: ['Rezervace termínu ihned', 'Slot booked immediately'],
+  payCardBtn: ['Zaplatit kartou', 'Pay by card'],
+  payCardRedirect: ['Přesměrováváme…', 'Redirecting…'],
+  payCardFine: ['Přesměrujeme Vás na zabezpečenou platební bránu Stripe. Po zaplacení je termín okamžitě potvrzený.',
+    'We will take you to the secure Stripe payment gateway. Once you have paid, the slot is confirmed immediately.'],
+  payOr: ['nebo', 'or'],
+  payQrHead: ['Převodem přes QR kód', 'Bank transfer by QR code'],
+  payQrFine: ['Naskenujte QR kód v bankovní aplikaci. Zvolte možnost okamžité platby. Platbu obdržíme obvykle ihned.',
+    'Scan the QR code in your banking app and choose the instant payment option. We usually receive the payment straight away.'],
+  ariaQr: ['QR platba', 'QR payment'],
+  payAccount: ['Účet', 'Account'],
+  payVs: ['Var. symbol', 'Payment reference'],
+  payWaiting: ['Čekáme na platbu…', 'Waiting for your payment…'],
+  qrFallback: ['QR kód najdete v e-mailu.', 'You will find the QR code in your email.'],
+
+  /* ── přesun a zrušení ── */
+  btnMoving: ['Přesouváme…', 'Rescheduling…'],
+  btnMove: ['Přesunout termín', 'Reschedule the slot'],
+  btnCancelling: ['Rušíme…', 'Cancelling…'],
+  btnCancelYes: ['Ano, zrušit termín', 'Yes, cancel the slot'],
+  errGenericCall: [
+    () => 'Nepodařilo se to. Zkuste to prosím znovu, nebo zavolejte na ' + CFG.phone + '.',
+    () => 'That did not work. Please try again, or call us on ' + CFG.phone + '.'
+  ],
+  errGenericBook: [
+    () => 'Rezervaci se nepodařilo dokončit. Zkuste to prosím znovu, nebo nám zavolejte na ' + CFG.phone + '.',
+    () => 'The booking could not be completed. Please try again, or call us on ' + CFG.phone + '.'
+  ],
+
+  /* ── dokumenty ── */
+  docsTitle: ['Vaše dokumenty', 'Your documents'],
+  docsFine: ['K nahlédnutí kdykoli. Podepisuje se až na klinice.',
+    'Available to read at any time. They are signed at the clinic.'],
+
+  /* ── vstupní dotazník ── */
+  thanks: ['Děkujeme', 'Thank you'],
+  labDoneTitle: ['Údaje máme', 'We have your details'],
+  labDoneLead: ['Žádanku na odběr Vám pošleme po vstupní konzultaci a uhrazení vstupního screeningu.',
+    'We will send you the lab request form after the initial consultation, once the initial screening has been paid for.'],
+  labDoneShowSlot: ['Zobrazit termín konzultace', 'Show the consultation slot'],
+  labDoneClose: ['Děkujeme, toto okno už můžete zavřít.', 'Thank you. You can close this window now.'],
+  intakeEyebrow: ['Poslední krok', 'Last step'],
+  intakeTitle: ['Vstupní dotazník', 'Intake questionnaire'],
+  intakeLead: ['Vyplňte ho prosím hned teď, laboratoř z něj vystaví žádanku a lékař podle něj připraví Váš protokol.',
+    'Please fill it in now. The laboratory issues the lab request form from it, and the doctor uses it to prepare your protocol.'],
+  lblNameId: ['Jméno a příjmení podle průkazu', 'First name and surname as shown on your ID'],
+  lblInsurance: ['Zdravotní pojišťovna nebo její kód (nepovinné)',
+    'Czech public health insurer or its code (optional)'],
+  secHealthMin: ['Zdravotní minimum pro lékaře', 'Essential health details for the doctor'],
+  secExtra: ['Doplňující údaje pro lékaře', 'Further details for the doctor'],
+  labSendBtn: ['Odeslat údaje', 'Send the details'],
+  labRcFine: ['Rodné číslo posíláme jen laboratoři. V e-mailech ho nikdy neuvádíme.',
+    'We pass your personal identification number to the laboratory only. We never put it in an email.'],
+  errNameFull: ['Vyplňte jméno i příjmení.', 'Please fill in both your first name and your surname.'],
+  errBirthDateShort: ['Vyplňte datum narození.', 'Please fill in your date of birth.'],
+  errAddressFull: ['Vyplňte prosím celou adresu včetně PSČ.',
+    'Please fill in your full address including the postcode.'],
+  errFillIn: [l => 'Vyplňte prosím: ' + l, l => 'Please fill in: ' + l],
+  btnSend: ['Odeslat', 'Send'],
+  btnSending: ['Odesíláme…', 'Sending…'],
+
+  /* ── otázky dotazníku ── */
+  qMeds: ['Jaké léky a doplňky pravidelně užíváte?', 'Which medicines and supplements do you take regularly?'],
+  phMeds: ['Žádné / Euthyrox, hořčík', 'None / Euthyrox, magnesium'],
+  qOncology: ['Probíhá u Vás onkologická léčba?', 'Are you currently having cancer treatment?'],
+  phNo: ['Ne', 'No'],
+  qPregnancy: ['Těhotenství, kojení nebo plán do 6 měsíců?',
+    'Pregnancy, breastfeeding or planning within 6 months?'],
+  qJob: ['Práce a její charakter', 'Your work and what it involves'],
+  phJob: ['Sedavá / aktivní / stresová', 'Sedentary / active / stressful'],
+  qEnergy: ['Úroveň energie 1–10', 'Energy level 1 to 10'],
+  phEnergy: ['6', '6'],
+  qDigestion: ['Zažívací potíže', 'Digestive problems'],
+  phDigestion: ['Nadýmání, zácpa, pálení žáhy…', 'Bloating, constipation, heartburn…'],
+  phDigestion2: ['Nadýmání, zácpa, pálení žáhy… / žádné', 'Bloating, constipation, heartburn… / none'],
+  qGyn: ['Gynekologické či hormonální potíže', 'Gynaecological or hormonal problems'],
+  phGyn: ['PMOS (PCOS), inzulinová rezistence…', 'PCOS, insulin resistance…'],
+  phGyn2: ['PMOS (PCOS), inzulinová rezistence… / žádné', 'PCOS, insulin resistance… / none'],
+  qPastAttempts: ['Dřívější pokusy o hubnutí a výsledek', 'Earlier attempts to lose weight, and the outcome'],
+  phPastAttempts: ['Co jste zkoušel(a) a jak to dopadlo', 'What you tried and how it turned out'],
+  qPastDrugs: ['Užíval(a) jste léky na hubnutí?', 'Have you taken weight loss medication before?'],
+  phPastDrugs: ['Ne / Saxenda, Ozempic…', 'No / Saxenda, Ozempic…'],
+  qDiet: ['Typický jídelníček: snídaně, oběd, večeře, svačiny, sladké',
+    'A typical day of eating: breakfast, lunch, dinner, snacks, sweet things'],
+  phDiet: ['Klidně upřímně a stručně', 'Be honest, and keep it short'],
+  qWater: ['Kolik čisté vody denně', 'How much plain water a day'],
+  phWater: ['1,5 l', '1.5 l'],
+  qAlcohol: ['Vztah k alkoholu', 'Your relationship with alcohol'],
+  phAlcohol: ['Nepiji / příležitostně', 'I do not drink / occasionally'],
+  qSmoking: ['Kouření či nikotin', 'Smoking or nicotine'],
+  phSmoking: ['Nekouřím', 'I do not smoke'],
+  qLimits: ['Pohybová omezení', 'Limits on physical activity'],
+  phLimits: ['Ne / bolesti zad, kolena', 'None / back pain, knees'],
+  qMotivation: ['Co je Vaše hlavní motivace?', 'What is your main motivation?'],
+  phMotivation: ['Proč do toho jdete', 'Why you are doing this'],
+  qReadiness: ['Jste připraven(a) změnit stravu a pohyb?',
+    'Are you ready to change the way you eat and move?'],
+  phReadiness: ['Ano / mám obavy z…', 'Yes / I am worried about…'],
+  qDietBreakfast: ['Snídaně', 'Breakfast'],
+  phDietBreakfast: ['Co obvykle snídáte, nebo že nesnídáte', 'What you usually have, or that you skip it'],
+  qDietSnack1: ['Dopolední svačina', 'Mid-morning snack'],
+  phDietSnack1: ['Ovoce, nic, káva…', 'Fruit, nothing, coffee…'],
+  qDietLunch: ['Oběd', 'Lunch'],
+  phDietLunch: ['Co bývá nejčastěji', 'What it most often is'],
+  qDietSnack2: ['Odpolední svačina nebo snack', 'Afternoon snack'],
+  phDietSnack2: ['Sušenka, jogurt, nic…', 'A biscuit, yoghurt, nothing…'],
+  qDietDinner: ['Večeře', 'Dinner'],
+  phDietDinner: ['Co a kolem kolika hodin', 'What, and roughly what time'],
+  qDietSweet: ['Sladká nebo slaná tečka', 'Something sweet or salty to finish'],
+  phDietSweet: ['Upřímně: čokoláda, chipsy, nic', 'Honestly: chocolate, crisps, nothing'],
+  qDietDrinks: ['Co pijete přes den', 'What you drink during the day'],
+  phDietDrinks: ['Voda, káva, slazené, alkohol', 'Water, coffee, sugary drinks, alcohol'],
+
+  /* ── dotazník o životním stylu ── */
+  lifeDoneTitle: ['Máme to', 'We have it'],
+  lifeDoneLead: ['Lékař i trenér si to přečtou před Vaším vyšetřením, takže se Vás na to nebudeme ptát znovu.',
+    'The doctor and the trainer will read it before your examination, so we will not ask you again.'],
+  lifeEyebrow: ['Ještě pár otázek', 'A few more questions'],
+  lifeTitle: ['Jak žijete', 'How you live'],
+  lifeLead: ['Z těchhle odpovědí staví lékař s trenérem Váš program. Nespěchá to a nic tím neblokujete, termín máte potvrzený.',
+    'The doctor and the trainer build your programme from these answers. There is no rush and nothing is held up by it; your slot is confirmed.'],
+  lifeDietSec: ['Typický den na talíři', 'A typical day on your plate'],
+  lifeDietFine: ['Klidně upřímně, tohle není zkouška a trenér s tím pracuje líp než s „jím normálně“.',
+    'Be honest. This is not an exam, and the trainer can do more with it than with “I eat normally”.'],
+
+  /* ── správa termínu z odkazu v e-mailu ── */
+  mYourSlot: ['Váš termín', 'Your slot'],
+  mLoading: ['Načítáme rezervaci…', 'Loading your booking…'],
+  mGoneTitle: ['Rezervaci nenajdeme', 'We cannot find the booking'],
+  mGoneDefault: ['Odkaz už neplatí.', 'This link is no longer valid.'],
+  mGoneFine: [
+    () => `Zavolejte nám na ${esc(CFG.phone)} nebo napište na ${esc(CFG.email || 'info@aeternumclinic.cz')}.`,
+    () => `Call us on ${esc(CFG.phone)} or write to ${esc(CFG.email || 'info@aeternumclinic.cz')}.`
+  ],
+  mCancelled: ['Zrušeno', 'Cancelled'],
+  mCancelledTitle: ['Termín jsme zrušili', 'We have cancelled the slot'],
+  mCancelledLead: ['Potvrzení jsme poslali e-mailem. Uhrazený poplatek nepropadá, převedeme ho na nový termín.',
+    'We have sent the confirmation by email. The fee you paid is not lost; we will transfer it to a new slot.'],
+  mPickNewBtn: ['Vybrat nový termín', 'Choose a new slot'],
+  mMoved: ['Přesunuto', 'Rescheduled'],
+  mMovedTitle: ['Nový termín je Váš', 'Your new slot is confirmed'],
+  mMovedLead: [
+    (w, typ) => `${esc(w)}, ${typ === 'online' ? 'online' : 'osobně v Praze'}.`,
+    (w, typ) => `${esc(w)}, ${typ === 'online' ? 'online' : 'in person in Prague'}.`
+  ],
+  mMovedMail: ['Potvrzení a novou pozvánku do kalendáře jsme poslali e-mailem.',
+    'We have sent the confirmation and a new calendar invitation by email.'],
+  mHeadLine: [
+    (typ, st) => `${typ === 'online' ? 'Online' : 'Osobně v Praze'} · ${CFG.duration} minut${st === 'čeká na platbu' ? ' · čeká na úhradu' : ''}`,
+    (typ, st) => `${typ === 'online' ? 'Online' : 'In person in Prague'} · ${CFG.duration} minutes${st === 'čeká na platbu' ? ' · awaiting payment' : ''}`
+  ],
+  mPastNoChange: [
+    () => `${isExam() ? 'Tohle vyšetření' : 'Tahle konzultace'} už proběhlo, online ho přesunout nejde.`,
+    () => `This ${isExam() ? 'examination' : 'consultation'} has already taken place, so it cannot be rescheduled online.`
+  ],
+  mTooSoon: [
+    n => `Termín už online měnit nejde, protože do ${isExam() ? 'vyšetření' : 'konzultace'} zbývá méně než ${n} hodin.`,
+    n => `The slot can no longer be changed online, because there are fewer than ${n} hours left before the ${isExam() ? 'examination' : 'consultation'}.`
+  ],
+  mCallUs: [
+    () => ` Zavolejte nám na ${esc(CFG.phone)} a domluvíme se.`,
+    () => ` Call us on ${esc(CFG.phone)} and we will sort it out.`
+  ],
+  mPickNew: ['Vyberte nový termín', 'Choose a new slot'],
+  mNewIs: [w => `Nově: <b>${esc(w)}</b>`, w => `New slot: <b>${esc(w)}</b>`],
+  mBack: ['Zpět', 'Back'],
+  mCancelAsk: ['Opravdu termín zrušit? Uhrazený poplatek nepropadá, převedeme ho na nový termín.',
+    'Are you sure you want to cancel the slot? The fee you paid is not lost; we will transfer it to a new slot.'],
+  mCancelBtn: ['Zrušit rezervaci', 'Cancel the booking'],
+  mMissedFine: ['Původní konzultace proběhla bez Vás, nový termín si vyberte, kdy se Vám hodí. Platit znovu nic nebudete.',
+    'The original consultation went ahead without you. Choose a new slot whenever it suits you; you will not pay again.'],
+  mAlwaysHere: [' Vždycky tady, ne telefonem.', ' Always here, not over the phone.'],
+
+  /* ── potvrzení odběru krve ── */
+  labOk: ['Odběr máte potvrzený. Výsledky bude mít lékař u vyšetření.',
+    'Your blood draw is confirmed. The doctor will have the results at the examination.'],
+  labAskTitle: ['Odběr krve', 'Blood draw'],
+  labAskLead: ['Až budete mít odběr za sebou, dejte nám tu o tom vědět. Podle toho víme, že má vyšetření smysl.',
+    'Once the blood draw is behind you, let us know here. That is how we know the examination is worth going ahead with.'],
+  labAskDeadline: [
+    w => `Stihnout ho musíte <b>do ${esc(w)}</b>. Kdo odběr nepotvrdí, tomu termín musíme přesunout.`,
+    w => `You need to have it done <b>by ${esc(w)}</b>. If the blood draw is not confirmed, we have to move the slot.`
+  ],
+  labDoneBtn: ['Byl jsem na odběru', 'I have had the blood draw'],
+  labErrSave: ['Potvrzení se nepodařilo uložit. Zkuste to prosím ještě jednou.',
+    'We could not save the confirmation. Please try once more.'],
+
+  /* ── chyby při rezervaci ── */
+  errPickTime: ['Vyberte prosím čas konzultace.', 'Please choose a time for the consultation.'],
+  errName: ['Vyplňte prosím jméno a příjmení.', 'Please fill in your first name and surname.'],
+  errSurname: ['Doplňte prosím i příjmení.', 'Please add your surname as well.'],
+  errEmail: ['Zadejte prosím platný e-mail.', 'Please enter a valid email address.'],
+  errPhone: ['Telefon zadejte ve tvaru +420 777 123 456.',
+    'Enter your phone number in the form +420 777 123 456.'],
+  errStreet: ['Vyplňte prosím ulici a číslo popisné.', 'Please fill in your street and house number.'],
+  errCity: ['Vyplňte prosím město.', 'Please fill in your town or city.'],
+  errZip: ['PSČ zadejte ve tvaru 190 00.', 'Enter your postcode in the form 190 00.'],
+  errConsent: ['Pro rezervaci je potřeba souhlas.', 'Your consent is needed for the booking.'],
+  errStartNow: ['Zaškrtněte prosím i druhý souhlas, bez něj rezervaci založit nemůžeme.',
+    'Please tick the second consent as well; without it we cannot create the booking.'],
+  errTerms: ['Prosím zaškrtněte souhlas s obchodními podmínkami.',
+    'Please tick your agreement to the terms and conditions.'],
+  btnPreparingPay: ['Připravuji platbu…', 'Preparing the payment…'],
+  btnHoldingSlot: ['Blokuji termín…', 'Holding the slot…'],
+  waitPayAdvisor: ['Připravujeme platbu, chvilku strpení.', 'We are preparing the payment. One moment, please.'],
+  waitPaySlot: ['Držíme pro Vás termín a připravujeme platbu, chvilku strpení.',
+    'We are holding the slot for you and preparing the payment. One moment, please.'],
+  confirmRestart: ['Rozdělaná rezervace se zruší a termín Vám přestaneme držet. Opravdu začít znovu?',
+    'Your unfinished booking will be cancelled and we will stop holding the slot. Start again?']
+};
+
 const $ = (s, el = document) => el.querySelector(s);
 /* Telefon se v CFG ukládá bez mezer kvůli odkazu tel:, klientovi se ale má
    ukázat po trojčíslích. Screening má toho samého pomocníka. */
 const tel = v => String(v || '').replace(/^(\+\d{3})(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = n => Math.round(n).toLocaleString('cs-CZ');
+/* Peníze. Česky „4 970 Kč", anglicky „CZK 4,970" podle společné dohody;
+   ceny zůstávají v korunách a nepřepočítávají se. */
+const money = n => isEn() ? 'CZK ' + Math.round(n).toLocaleString('en-GB') : fmt(n) + ' Kč';
 const pad2 = n => String(n).padStart(2, '0');
 const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 const localIso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
@@ -540,7 +1151,7 @@ const newSid = () => (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : 
 const urlKind = () => (URLP.get('kind') === 'exam' || URLP.get('druh') === 'vysetreni') ? 'exam' : 'consult';
 const isExam = () => S.kind === 'exam';
 const kindPrice = () => isExam() ? CFG.examPrice : CFG.price;
-const blank = () => ({ sid: newSid(), kind: urlKind(), screeningId: URLP.get('id') || '', a: {}, booking: { type: null, slot: null, day: null }, manage: null });
+const blank = () => ({ sid: newSid(), kind: urlKind(), lang: LANG, screeningId: URLP.get('id') || '', a: {}, booking: { type: null, slot: null, day: null }, manage: null });
 let S = blank();
 function save() { try { sessionStorage.setItem(CFG.storageKey, JSON.stringify(S)); } catch (e) {} }
 function load() { try { const raw = sessionStorage.getItem(CFG.storageKey); if (raw) S = Object.assign(blank(), JSON.parse(raw)); } catch (e) {} }
@@ -548,23 +1159,32 @@ function load() { try { const raw = sessionStorage.getItem(CFG.storageKey); if (
 const DOW = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
 const DOW_SHORT = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
 const MON = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
+/* Anglické názvy jsou vlastní tabulka, ne překlad té české: čeština sází
+   měsíc ve druhém pádě („1. prosince"), angličtina v základním tvaru
+   („1 December"). České skloňování se do angličtiny nepřenáší. */
+const DOW_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DOW_SHORT_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MON_SHORT_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const hhmm = d => pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+const dayShort = d => isEn() ? DOW_SHORT_EN[d.getDay()] : DOW_SHORT[d.getDay()];
+/* Krátké datum na dlaždici dne: česky „1. 12.", anglicky „1 Dec". */
+const dateShort = d => isEn() ? `${d.getDate()} ${MON_SHORT_EN[d.getMonth()]}` : `${d.getDate()}. ${d.getMonth() + 1}.`;
+/* Dlouhé datum: „pondělí 1. prosince" / „Monday 1 December". */
+const dateLong = d => isEn() ? `${DOW_EN[d.getDay()]} ${d.getDate()} ${MON_EN[d.getMonth()]}` : `${DOW[d.getDay()]} ${d.getDate()}. ${MON[d.getMonth()]}`;
 let slotCache = null, pollTimer = null;
 
 /* ---------- panel ---------- */
 function verifyHTML() {
-  const steps = [
-    ['Platba přijata', 0],
-    ['Potvrzujeme termín v kalendáři', 1],
-    ['Posíláme potvrzení na e-mail', 2]
-  ];
+  const steps = tr('verifySteps').map((txt, i) => [txt, i]);
   const cur = S.verifyStep || 0;
   return `<div class="verify">
     <div class="ring"><svg viewBox="0 0 64 64" aria-hidden="true">
       <circle class="bg2" cx="32" cy="32" r="27"></circle>
       <circle class="arc" cx="32" cy="32" r="27"></circle></svg></div>
-    <span class="eyebrow">Zpracováváme platbu</span>
-    <h3>Ještě chviličku</h3>
-    <p class="lead" style="margin-top:12px">Ověřujeme platbu a potvrzujeme Váš termín. Nezavírejte prosím tuto stránku.</p>
+    <span class="eyebrow">${tr('verifyEyebrow')}</span>
+    <h3>${tr('verifyTitle')}</h3>
+    <p class="lead" style="margin-top:12px">${tr('verifyLead')}</p>
     <div class="steps">${steps.map(([t, i]) => {
       const cls = i < cur ? 'done' : i === cur ? 'on' : '';
       return `<div class="${cls}"><span class="dot"></span><span>${esc(t)}</span></div>`;
@@ -576,12 +1196,12 @@ function panelHTML() {
   const B = S.booking;
   if (S.manage) return managePanelHTML();
   if (B.paid && B.type === 'advisor') {
-    return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">Zaplaceno</span>
-      <h3>Konzultace je připravená</h3>
-      <p class="lead" style="margin-top:14px">${esc(CFG.advisorName)} na Vás čeká. Nemusíte hned, odkaz platí ${CFG.advisorHours} hodin a během nich se ke konzultaci můžete vracet.</p>
-      ${B.advisorUrl ? `<a class="btn pri" href="${esc(B.advisorUrl)}" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))">Spustit konzultaci</a>`
-        : `<p class="lead" style="margin-top:12px">Odkaz Vám posíláme e-mailem na <b style="color:var(--ink)">${esc(S.a.email)}</b>.</p>`}
-      <p class="fine" style="margin-top:14px">Odkaz i doklad o platbě máme poslané na ${esc(S.a.email)}. Částku Vám odečteme z první platby za program.</p></div>`;
+    return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('okPaid')}</span>
+      <h3>${tr('advReadyTitle')}</h3>
+      <p class="lead" style="margin-top:14px">${tr('advReadyLead')}</p>
+      ${B.advisorUrl ? `<a class="btn pri" href="${esc(B.advisorUrl)}" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))">${tr('advStartBtn')}</a>`
+        : `<p class="lead" style="margin-top:12px">${tr('advLinkByMail', S.a.email)}</p>`}
+      <p class="fine" style="margin-top:14px">${tr('advPaidFine', S.a.email)}</p></div>`;
   }
   if (B.paid) {
     const d = new Date(B.slot);
@@ -589,15 +1209,14 @@ function panelHTML() {
        termínu (platba za něco, co termín nemá), stránka si dřív datum
        domyslela z prázdné hodnoty a klient četl „čtvrtek 1. ledna, 01:00,
        osobně v Praze“ — termín, který nikde neexistuje. */
-    const kdy = isNaN(d.getTime()) ? ''
-      : `${esc(DOW[d.getDay()])} ${d.getDate()}. ${esc(MON[d.getMonth()])}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}, ${B.type === 'online' ? 'online' : 'osobně v Praze'}.`;
-    return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">Potvrzeno</span>
-      <h3>${kdy ? 'Termín je Váš' : 'Platba dorazila'}</h3>
+    const kdy = isNaN(d.getTime()) ? '' : tr('paidWhen', d, B.type);
+    return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('okConfirmed')}</span>
+      <h3>${kdy ? tr('paidTitleSlot') : tr('paidTitleNoSlot')}</h3>
       ${kdy ? `<p class="lead" style="margin-top:14px">${kdy}</p>` : ''}
-      <p class="lead" style="margin-top:12px">Potvrzení a pozvánku do kalendáře jsme poslali na <b style="color:var(--ink)">${esc(S.a.email)}</b>. Den před ${isExam() ? 'vyšetřením' : 'konzultací'} Vám přijde SMS připomínka.</p>
-      ${B.needsData ? `<button type="button" class="btn pri" data-act="labnow" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))">Pokračovat na vstupní dotazník</button>
-      <p class="fine" style="margin-top:10px">Zbývá poslední krok, bez něj nemůžeme připravit žádanku ani podklady pro lékaře.</p>` : ''}
-      ${B.manageUrl ? `<a class="btn ghost" href="${esc(B.manageUrl)}" style="margin-top:clamp(${B.needsData ? '10px,calc(.9*var(--u)),calc(14px*var(--k))' : '18px,calc(1.5*var(--u)),calc(28px*var(--k))'})">Přesunout nebo zrušit termín</a>` : ''}
+      <p class="lead" style="margin-top:12px">${tr('paidLead', S.a.email)}</p>
+      ${B.needsData ? `<button type="button" class="btn pri" data-act="labnow" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))">${tr('paidIntakeBtn')}</button>
+      <p class="fine" style="margin-top:10px">${tr('paidIntakeFine')}</p>` : ''}
+      ${B.manageUrl ? `<a class="btn ghost" href="${esc(B.manageUrl)}" style="margin-top:clamp(${B.needsData ? '10px,calc(.9*var(--u)),calc(14px*var(--k))' : '18px,calc(1.5*var(--u)),calc(28px*var(--k))'})">${tr('manageLinkBtn')}</a>` : ''}
       <p class="fine" style="margin-top:14px">${lhutaVeta(B.minHours, B.lateForfeits)}</p></div>`;
   }
   if (S.verifying && B.hold) return verifyHTML();
@@ -606,33 +1225,32 @@ function panelHTML() {
   /* U vyšetření se nevybírá mezi AI a člověkem — vyšetřuje lékař. Volí se
      jen forma, a to obě: lékař má v obou případech stejné podklady. */
   if (isExam()) {
-    return `<h3 class="grad" style="margin-top:0">Lékařské vyšetření</h3>
+    return `<h3 class="grad" style="margin-top:0">${tr('examPanelTitle')}</h3>
       ${priceHTML(B.type)}
-      <div class="seg2" role="group" aria-label="Forma vyšetření">
-        <button type="button" data-btype="online" aria-pressed="${B.type === 'online'}">Online</button>
-        <button type="button" data-btype="osobne" aria-pressed="${B.type === 'osobne'}">Osobně v Praze</button>
+      <div class="seg2" role="group" aria-label="${tr('ariaExamForm')}">
+        <button type="button" data-btype="online" aria-pressed="${B.type === 'online'}">${tr('optOnline')}</button>
+        <button type="button" data-btype="osobne" aria-pressed="${B.type === 'osobne'}">${tr('optInPerson')}</button>
       </div>
-      ${B.type ? slotsHTML() : `<p class="fine" style="margin-top:16px">Vyberte formu vyšetření a ukážu Vám volné termíny.</p>`}
-      ${!S.odkonzultace ? '' : `<p class="fine" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">Raději si to nejdřív projdeme? <button type="button" class="linkbtn" data-act="radejikonzultace">Zpět na vstupní konzultaci ›</button></p>`}`;
+      ${B.type ? slotsHTML() : `<p class="fine" style="margin-top:16px">${tr('examPickForm')}</p>`}
+      ${!S.odkonzultace ? '' : `<p class="fine" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">${tr('backToConsultAsk')}<button type="button" class="linkbtn" data-act="radejikonzultace">${tr('backToConsultLink')}</button></p>`}`;
   }
 
-  return `<h3 class="grad" style="margin-top:0">Vstupní konzultace</h3>
+  return `<h3 class="grad" style="margin-top:0">${tr('consultPanelTitle')}</h3>
     ${priceHTML(B.type)}
-    ${!B.type ? `<p class="fine" style="margin-bottom:clamp(12px,calc(1*var(--u)),calc(18px*var(--k)))">Vyberte si podobu konzultace a ukážu Vám, jak dál.</p>` : ''}
-    <div class="seg3${(CFG.advisorEnabled || CFG.advisorSoon) ? '' : ' dva'}" role="group" aria-label="Podoba konzultace">
+    ${!B.type ? `<p class="fine" style="margin-bottom:clamp(12px,calc(1*var(--u)),calc(18px*var(--k)))">${tr('consultPickForm')}</p>` : ''}
+    <div class="seg3${(CFG.advisorEnabled || CFG.advisorSoon) ? '' : ' dva'}" role="group" aria-label="${tr('ariaConsultForm')}">
       ${(CFG.advisorEnabled || CFG.advisorSoon) ? `<button type="button" data-btype="advisor"
-        aria-pressed="${B.type === 'advisor'}"${CFG.advisorEnabled ? '' : ' title="Zatím jen k nahlédnutí, objednat ho ještě nejde"'}>
-        <b>${esc(CFG.advisorName)}</b><i>${fmt(CFG.advisorPrice)} Kč</i>
-        ${CFG.advisorEnabled ? '' : '<span class="soon">připravujeme</span>'}</button>` : ''}
-      <button type="button" data-btype="online" aria-pressed="${B.type === 'online'}"><b>Konzultant online</b><i>${fmt(CFG.price)} Kč</i></button>
-      <button type="button" data-btype="osobne" aria-pressed="${B.type === 'osobne'}"><b>Konzultant v Praze</b><i>${fmt(CFG.price)} Kč</i></button>
+        aria-pressed="${B.type === 'advisor'}"${CFG.advisorEnabled ? '' : ` title="${tr('advisorSoonTitleAttr')}"`}>
+        <b>${esc(CFG.advisorName)}</b><i>${money(CFG.advisorPrice)}</i>
+        ${CFG.advisorEnabled ? '' : `<span class="soon">${tr('soonBadge')}</span>`}</button>` : ''}
+      <button type="button" data-btype="online" aria-pressed="${B.type === 'online'}"><b>${tr('optCoordOnline')}</b><i>${money(CFG.price)}</i></button>
+      <button type="button" data-btype="osobne" aria-pressed="${B.type === 'osobne'}"><b>${tr('optCoordPrague')}</b><i>${money(CFG.price)}</i></button>
     </div>
     ${B.type === 'advisor' ? advisorHTML() : B.type ? koordinatorHTML() + slotsHTML() : ''}
     <div class="skip">
-      <p class="skip-head">Už máte jasno a konzultaci nepotřebujete?</p>
-      <button type="button" class="btn lime sm" data-act="rovnouklekari">Objednejte se rovnou k lékaři za ${fmt(CFG.examPrice)} Kč</button>
-      <p class="fine">Vstupní konzultaci tím přeskočíte. Budeme ale potřebovat celý dotazník včetně rodného čísla,
-        bez něj laboratoř žádanku na odběr nevystaví.</p>
+      <p class="skip-head">${tr('skipHead')}</p>
+      <button type="button" class="btn lime sm" data-act="rovnouklekari">${tr('skipBtn')}</button>
+      <p class="fine">${tr('skipFine')}</p>
     </div>`;
 }
 
@@ -640,12 +1258,12 @@ function panelHTML() {
    konzultace 121 nebo 570 a jedno číslo by lhalo. Do té doby ji nese tlačítko. */
 function priceHTML(type) {
   if (!type) return '';
-  if (isExam()) return `<div class="price"><b>${fmt(CFG.examPrice)} Kč</b><span class="small-caps">${CFG.examDuration} minut</span></div>
-    <p class="price-note">Zahrnuje odběr krve v Synlabu i lékařské vyšetření. Osvobozeno od DPH.</p>`;
-  if (type === 'advisor') return `<div class="price"><b>${fmt(CFG.advisorPrice)} Kč</b><span class="small-caps">${CFG.advisorEnabled ? 'hned teď' : 'připravujeme'}</span></div>
-    <p class="price-note">Částku Vám odečteme z první platby za program.</p>`;
-  return `<div class="price"><b>${fmt(CFG.price)} Kč</b><span class="small-caps">${CFG.duration} minut</span></div>
-    <p class="price-note">Částku Vám odečteme z první platby za program.</p>`;
+  if (isExam()) return `<div class="price"><b>${money(CFG.examPrice)}</b><span class="small-caps">${tr('unitMinutes', CFG.examDuration)}</span></div>
+    <p class="price-note">${tr('examPriceNote')}</p>`;
+  if (type === 'advisor') return `<div class="price"><b>${money(CFG.advisorPrice)}</b><span class="small-caps">${CFG.advisorEnabled ? tr('advisorNow') : tr('soonBadge')}</span></div>
+    <p class="price-note">${tr('deductNote')}</p>`;
+  return `<div class="price"><b>${money(CFG.price)}</b><span class="small-caps">${tr('unitMinutes', CFG.duration)}</span></div>
+    <p class="price-note">${tr('deductNote')}</p>`;
 }
 
 /* Co klient za konzultaci s člověkem dostává. U Marcela AI to popsáno bylo,
@@ -656,13 +1274,7 @@ function koordinatorHTML() {
      znění bylo o půl stránky delší a rozebíralo vedlejší účinky i volbu
      přípravku, což patří lékaři, ne koordinátorovi. */
   return `<div class="twin">
-    <p><b>Co na konzultaci projdeme.</b> ${CFG.duration} minut s odborným koordinátorem na redukci
-      hmotnosti a zdravý životní styl, online nebo osobně v Praze. Projdeme detaily, jak terapie
-      probíhá, a programy péče.</p>
-    <p>Zeptáte se na cokoli, co Vás zajímá, a doplníme to, co lékař potřebuje vědět před
-      vyšetřením. O vhodnosti terapie rozhoduje vždycky lékař.</p>
-    <p>Na konci konzultace Vás objednáme k <b>lékařskému vyšetření</b> a pošleme Vám
-      <b>žádanku na odběr krve</b> a klientskou dokumentaci.</p>
+    ${tr('coordBlock')}
   </div>`;
 }
 
@@ -676,15 +1288,10 @@ function advisorHTML() {
      e-screeningu nemá o čem mluvit — a hlavně bychom nevěděli, komu odkaz
      patří. Kdo sem přijde bez něj, je poslán na screening, ne odmítnut. */
   const body = `<div class="twin">
-    <p><b>Nenechte se zmást. Žádné obecné odpovědi.</b> ${esc(CFG.advisorName)} je vysoce inteligentní digitální dvojče našeho reálného konzultanta, které si sám vyškolil podle svých vlastních zkušeností a konzultací s klienty.</p>
-    <p>Konzultace trvá zhruba 30 minut a je <b>individuální</b>: pracuje s Vašimi skutečnými čísly z tohohle screeningu a na jejich základě Vám připraví konkrétní návrh programu péče i s cenou. I proto je zpoplatněná. Spustí se hned po zaplacení a platí ${CFG.advisorHours} hodin, takže když zrovna spěcháte, nevadí: během té doby se k ní můžete vrátit a projít si ji znovu.</p>
-    <p>Živého konzultanta přitom <b>plnohodnotně nahrazuje</b>. Projdete to samé a na stejné úrovni a můžete se ptát na všechno, na co byste se eventuálně zeptali naživo. Je připravený téměř na všechno.</p>
-    <p>Rozdíl je jenom v tom, že nečekáte na volný termín. O vhodnosti terapie ale vždycky rozhoduje lékař.</p>
-    <p><b>Konzultace nekončí povídáním.</b> Na jejím konci Vás čeká to samé co po konzultaci s živým koordinátorem. Objedná Vás k <b>lékařskému vyšetření</b> a pošleme Vám <b>žádanku na odběr krve</b>. K tomu od něj dostanete klientskou dokumentaci, sestavenou podle toho, na čem se spolu během konzultace domluvíte.</p>
-`;
+    ${tr('advisorBlock')}`;
   if (!CFG.advisorEnabled) return body + `</div>` + advisorSoonHTML();
   if (!S.screeningId) {
-    return body + `<p class="fine">Konzultace navazuje na vyplněný e-screening: ${esc(CFG.advisorName)} mluví o Vašich konkrétních číslech. Vyplňte ho prosím nejdřív, nebo si vyberte konzultanta.</p></div>`;
+    return body + tr('advisorNeedScreening') + `</div>`;
   }
   return body + `</div>${formHTML()}`;
 }
@@ -694,9 +1301,7 @@ function advisorHTML() {
    tlačítko s cedulí „připravujeme" o tom neřekne nic. Objednat ho nejde:
    místo formuláře se ukáže tahle cedule, takže se nikde nespustí platba. */
 function advisorSoonHTML() {
-  return `<p class="emptyslots"><b>${esc(CFG.advisorName)} se ještě dolaďuje</b>, objednat si ho zatím nejde,
-    chtěli jsme ale, abyste dopředu věděli, co Vás u něj čeká. Než ho spustíme, provede Vás vstupní
-    konzultací živý koordinátor péče; stačí si výš vybrat online nebo osobně v Praze.</p>`;
+  return `<p class="emptyslots">${tr('advisorSoonNote')}</p>`;
 }
 
 function slotsHTML(withForm = true) {
@@ -704,20 +1309,20 @@ function slotsHTML(withForm = true) {
     loadSlots();
     return `<div class="skel-days">${[0,1,2,3,4,5,6].map(() => '<div class="skel"></div>').join('')}</div>
       <div class="skel-times">${[0,1,2,3,4,5].map(() => '<div class="skel"></div>').join('')}</div>
-      <p class="skel-note"><span class="sp dark"></span><span>Hledám volné termíny v kalendáři…</span></p>`;
+      <p class="skel-note"><span class="sp dark"></span><span>${tr('slotsLoading')}</span></p>`;
   }
   /* Vyprodané termíny nejsou slepá ulička: klinika je dobírá po telefonu. Do
      27. 11. 2026 tu stála jen výzva zavolat a číslo bez mezer. */
-  if (!slotCache.length) return `<p class="emptyslots"><b style="color:var(--ink)">Volné termíny jsou právě vyčerpané.</b> Zavolejte nám na ${esc(tel(CFG.phone))} nebo napište na <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a> a termín Vám najdeme a rezervujeme po telefonu.</p>`;
+  if (!slotCache.length) return `<p class="emptyslots">${tr('slotsEmpty')}</p>`;
   const days = [...new Set(slotCache.map(s => s.slice(0, 10)))];
   const sel = S.booking.day && days.includes(S.booking.day) ? S.booking.day : days[0];
   S.booking.day = sel;
   const times = slotCache.filter(s => s.startsWith(sel));
-  return `<div class="days" role="group" aria-label="Den">${days.map(d => {
+  return `<div class="days" role="group" aria-label="${tr('ariaDay')}">${days.map(d => {
       const dt = new Date(d + 'T12:00:00');
-      return `<button type="button" class="day" data-day="${d}" aria-pressed="${d === sel}"><b>${dt.getDate()}. ${dt.getMonth() + 1}.</b><span>${DOW_SHORT[dt.getDay()]}</span></button>`;
+      return `<button type="button" class="day" data-day="${d}" aria-pressed="${d === sel}"><b>${dateShort(dt)}</b><span>${dayShort(dt)}</span></button>`;
     }).join('')}</div>
-    <div class="times" role="group" aria-label="Čas">${times.map(t => {
+    <div class="times" role="group" aria-label="${tr('ariaTime')}">${times.map(t => {
       const dt = new Date(t);
       return `<button type="button" class="time" data-slot="${t}" aria-pressed="${S.booking.slot === t}">${pad2(dt.getHours())}:${pad2(dt.getMinutes())}</button>`;
     }).join('')}</div>
@@ -734,35 +1339,33 @@ function formHTML() {
   const ai = S.booking.type === 'advisor';
   const slot = S.booking.slot ? new Date(S.booking.slot) : null;
   const pick = ai
-    ? `<p class="picked">${icon('i-check')}<span>Konzultace s <b>${esc(CFG.advisorWith)}</b> za <b>${fmt(CFG.advisorPrice)} Kč</b>, bez čekání na termín</span></p>`
+    ? `<p class="picked">${icon('i-check')}<span>${tr('pickedAdvisor')}</span></p>`
     : slot
-    ? `<p class="picked">${icon('i-check')}<span>Vybráno: <b>${DOW[slot.getDay()]} ${slot.getDate()}. ${slot.getMonth() + 1}.</b> v <b>${pad2(slot.getHours())}:${pad2(slot.getMinutes())}</b></span></p>`
-    : `<p class="fine">Vyberte si čas výše a pak rezervaci potvrďte.</p>`;
+    ? `<p class="picked">${icon('i-check')}<span>${tr('pickedSlot', slot)}</span></p>`
+    : `<p class="fine">${tr('pickTimeFirst')}</p>`;
   return `<div class="bform">
     ${pick}
-    <div class="ufrow">${uf('name', 'Jméno a příjmení', { autocomplete: 'name', placeholder: 'Jana Nováková' })}
-      ${uf('email', 'E-mail', { type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'jana@email.cz' })}</div>
-    <div class="ufrow one">${uf('phone', 'Telefon', { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '+420 777 123 456' })}</div>
-    <div class="ufrow one">${uf('street', 'Ulice a číslo popisné', { autocomplete: 'street-address', placeholder: 'Chlumčanského 497/5' })}</div>
-    <div class="ufrow">${uf('city', 'Město', { autocomplete: 'address-level2', placeholder: 'Praha 8-Libeň' })}
-      ${uf('zip', 'PSČ', { inputmode: 'numeric', autocomplete: 'postal-code', placeholder: '180 00' })}</div>
-    <p class="fine">${ai ? 'Adresu potřebujeme na daňový doklad, e-mail na odkaz ke konzultaci.' : `Telefon potřebujeme na SMS připomínku 24 hodin před ${isExam() ? 'vyšetřením' : 'konzultací'}, adresu na daňový doklad.`}</p>
+    <div class="ufrow">${uf('name', tr('lblName'), { autocomplete: 'name', placeholder: 'Jana Nováková' })}
+      ${uf('email', tr('lblEmail'), { type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'jana@email.cz' })}</div>
+    <div class="ufrow one">${uf('phone', tr('lblPhone'), { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '+420 777 123 456' })}</div>
+    <div class="ufrow one">${uf('street', tr('lblStreet'), { autocomplete: 'street-address', placeholder: 'Chlumčanského 497/5' })}</div>
+    <div class="ufrow">${uf('city', tr('lblCity'), { autocomplete: 'address-level2', placeholder: 'Praha 8-Libeň' })}
+      ${uf('zip', tr('lblZip'), { inputmode: 'numeric', autocomplete: 'postal-code', placeholder: '180 00' })}</div>
+    <p class="fine">${ai ? tr('formFineAdvisor') : tr('formFineSlot')}</p>
     ${isExam() ? examFieldsHTML() : ''}
     <label class="cbox"><input type="checkbox" id="c-book" data-consent="bookConsent" ${S.a.bookConsent ? 'checked' : ''}><span class="box">${icon('i-check')}</span>
-      <span>Souhlasím se zpracováním uvedených údajů za účelem rezervace ${isExam() ? 'vyšetření' : 'konzultace'} a s tím, aby mě Aeternum Clinic v této věci kontaktovala. Více v <a href="${CFG.gdprUrl}" target="_blank" rel="noopener" style="color:var(--ink)">zásadách zpracování osobních údajů</a>.</span></label>
+      <span>${tr('consentBook')}</span></label>
     <label class="cbox"><input type="checkbox" id="c-now" data-consent="startNow" ${S.a.startNow ? 'checked' : ''}><span class="box">${icon('i-check')}</span>
-      <span>${ai
-        ? 'Chci konzultaci spustit hned po zaplacení. Beru na vědomí, že jakmile proběhne, peníze se už nevrací.'
-        : isExam()
+      <span>${ai ? tr('consentNowAdvisor')
         /* U vyšetření se připomíná i to, co říká čl. 4.3 obchodních podmínek: zaplacené je
            posouzení, ne jeho výsledek. Samotné podmínky pod tlačítkem nestačí, tohle je
            jediná věta, kterou klient opravdu čte, a je to částka, u které se pak lidi
            ptají. Marcelovo zadání 26. 11. 2026. */
-        ? 'Chci, aby vyšetření proběhlo ve vybraném termínu. Beru na vědomí, že jakmile proběhne, peníze se už nevrací, a to ani když lékař terapii nedoporučí: zaplacené jsou krevní testy a posouzení lékařem, ne jejich výsledek.'
-        : 'Chci, aby konzultace proběhla ve vybraném termínu. Beru na vědomí, že jakmile proběhne, peníze se už nevrací.'}</span></label>
+        : isExam() ? tr('consentNowExam')
+        : tr('consentNowConsult')}</span></label>
     <label class="cbox"><input type="checkbox" id="c-terms" data-consent="termsConsent" ${S.a.termsConsent ? 'checked' : ''}><span class="box">${icon('i-check')}</span>
-      <span>Přečetl(a) jsem si <a href="${esc(podminkyUrl())}" target="_blank" rel="noopener" style="color:var(--ink)">obchodní podmínky</a> a souhlasím s nimi.</span></label>
-    <button type="button" class="btn pri" id="bookBtn"${ai || slot ? '' : ' disabled'}>${ai ? `Objednat za ${fmt(CFG.advisorPrice)} Kč` : 'Rezervovat termín'}</button>
+      <span>${tr('consentTerms')}</span></label>
+    <button type="button" class="btn pri" id="bookBtn"${ai || slot ? '' : ' disabled'}>${ai ? tr('bookBtnAdvisor') : tr('bookBtnSlot')}</button>
     ${ai ? '' : `<p class="fine" style="margin-top:12px">${lhutaVeta()}</p>`}
     ${podminkyVeta()}
     <span class="err" id="bookErr" role="alert"></span></div>`;
@@ -790,18 +1393,18 @@ const EXAM_REQUIRED = [];
    smysl a nic to neurychlí. */
 function examFieldsError() {
   const a = S.a;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthDate || '')) return 'Vyplňte prosím datum narození.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthDate || '')) return tr('errBirthDate');
 /* Rodné číslo sbíráme i ukládáme bez lomítka. Kdo ho napíše, nemá důvod to
    opravovat růčně — utřeme ho za něj, stejně jako mezery. */
 function rcOcistit(v) { return String(v || '').replace(/[\s\/]/g, ''); }
 
-  if (!/^\d{9,10}$/.test(rcOcistit(a.birthNumber))) return 'Rodné číslo zadejte jako devět nebo deset číslic, bez lomítka a bez mezer.';
+  if (!/^\d{9,10}$/.test(rcOcistit(a.birthNumber))) return tr('errBirthNumber');
   if (!(Number(a.height) > 0 && Number(a.weight) > 0)) {
     const h = Number(a.height), w = Number(a.weight);
-    if (!(h >= 120 && h <= 230)) return 'Vyplňte prosím výšku v centimetrech.';
-    if (!(w >= 30 && w <= 350)) return 'Vyplňte prosím váhu v kilogramech.';
+    if (!(h >= 120 && h <= 230)) return tr('errHeight');
+    if (!(w >= 30 && w <= 350)) return tr('errWeight');
   }
-  if (!a.labConsent) return 'Bez souhlasu údaje laboratoři předat nemůžeme.';
+  if (!a.labConsent) return tr('errNoLabConsent');
   return '';
 }
 function examFieldsPayload() {
@@ -815,14 +1418,14 @@ function examFieldsPayload() {
 
 function examFieldsHTML() {
   const miry = !(Number(S.a.height) > 0 && Number(S.a.weight) > 0);
-  return `<p class="fsec">Údaje pro laboratoř</p>
-    <p class="fine">Bez nich laboratoř žádanku na odběr nevystaví. Rodné číslo posíláme jen jí, v e-mailech ho nikdy neuvádíme, a když rezervaci nezaplatíte, smažeme ho.</p>
-    <div class="ufrow">${uf('birthDate', 'Datum narození', { type: 'date' })}
-      ${uf('birthNumber', 'Rodné číslo', { inputmode: 'numeric', placeholder: 'devět nebo deset číslic, bez lomítka' })}</div>
-    ${miry ? `<div class="ufrow">${uf('height', 'Výška (cm)', { type: 'number', inputmode: 'numeric', placeholder: '168' })}
-      ${uf('weight', 'Váha (kg)', { type: 'number', inputmode: 'numeric', placeholder: '92' })}</div>` : ''}
+  return `<p class="fsec">${tr('labSecTitle')}</p>
+    <p class="fine">${tr('labSecFine')}</p>
+    <div class="ufrow">${uf('birthDate', tr('lblBirthDate'), { type: 'date' })}
+      ${uf('birthNumber', tr('lblBirthNumber'), { inputmode: 'numeric', placeholder: tr('phBirthNumber') })}</div>
+    ${miry ? `<div class="ufrow">${uf('height', tr('lblHeight'), { type: 'number', inputmode: 'numeric', placeholder: '168' })}
+      ${uf('weight', tr('lblWeight'), { type: 'number', inputmode: 'numeric', placeholder: '92' })}</div>` : ''}
     <label class="cbox"><input type="checkbox" id="c-lab" data-consent="labConsent" ${S.a.labConsent ? 'checked' : ''}><span class="box">${icon('i-check')}</span>
-      <span>Souhlasím, aby Aeternum Clinic předala tyto údaje smluvní laboratoři za účelem objednání odběru a provedení vyšetření.</span></label>`;
+      <span>${tr('consentLab')}</span></label>`;
 }
 
 /* Věta o lhůtě. Kolik hodin a jestli částka propadá říká server (minHours,
@@ -833,9 +1436,7 @@ function lhutaVeta(h, propada) {
   const vys = isExam();
   const n = h || (vys ? 12 : 8);
   propada = propada == null ? !vys : !!propada;
-  return propada
-    ? `Termín si můžete přesunout nebo zrušit sami a zdarma, až do ${n} hodin před začátkem. Později už to nejde a uhrazená částka propadá.`
-    : `Termín si můžete přesunout nebo zrušit sami až do ${n} hodin před začátkem, později nám napište a posuneme ho. Uhrazená částka propadá jen tehdy, když se bez omluvy nedostavíte.`;
+  return propada ? tr('lhutaForfeits', n) : tr('lhutaMoved', n);
 }
 
 /* Odkaz na obchodní podmínky. Server posílá platnou adresu, CFG má zálohu;
@@ -855,11 +1456,11 @@ function podminkyVeta() { return ''; }
    Kdyby čas nepřišel, napíšeme to obecně, ať tam nesvítí nesmysl. */
 function holdText(h) {
   const t = h && h.holdUntil ? new Date(h.holdUntil) : null;
-  if (!t || isNaN(t.getTime())) return 'několik hodin';
+  if (!t || isNaN(t.getTime())) return tr('holdSomeHours');
   const hh = String(t.getHours()).padStart(2, '0');
   const mm = String(t.getMinutes()).padStart(2, '0');
   const dnes = new Date().toDateString() === t.toDateString();
-  return (dnes ? 'do ' : 'do zítřka do ') + hh + ':' + mm;
+  return tr(dnes ? 'holdUntilToday' : 'holdUntilTomorrow', hh + ':' + mm);
 }
 
 function paymentHTML() {
@@ -867,46 +1468,37 @@ function paymentHTML() {
   const d = ai ? null : new Date(S.booking.slot);
   /* AI konzultace nic nedrží, takže se ani nemá co uvolnit — proto tu není
      lhůta a shrnutí je o jeden řádek kratší. */
-  return `<span class="eyebrow">Zbývá zaplatit</span><h3>${ai ? 'Konzultaci spustíte po zaplacení' : 'Termín držíme pro Vás'}</h3>
+  return `<span class="eyebrow">${tr('payEyebrow')}</span><h3>${ai ? tr('payTitleAdvisor') : tr('payTitleSlot')}</h3>
     <dl class="summ">
-      ${ai ? `<dt>Konzultace</dt><dd>${esc(CFG.advisorName)}</dd>`
-        : `<dt>Termín</dt><dd>${DOW_SHORT[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}. · ${pad2(d.getHours())}:${pad2(d.getMinutes())}</dd>
-      <dt>Forma</dt><dd>${S.booking.type === 'online' ? 'Online' : 'Osobně'}</dd>`}
-      <dt>Částka</dt><dd>${fmt(h.amount || (ai ? CFG.advisorPrice : kindPrice())) } Kč</dd>
+      ${ai ? `<dt>${tr('summConsultation')}</dt><dd>${esc(CFG.advisorName)}</dd>`
+        : `<dt>${tr('summSlot')}</dt><dd>${dayShort(d)} ${dateShort(d)} · ${hhmm(d)}</dd>
+      <dt>${tr('summForm')}</dt><dd>${S.booking.type === 'online' ? tr('summOnline') : tr('summInPerson')}</dd>`}
+      <dt>${tr('summAmount')}</dt><dd>${money(h.amount || (ai ? CFG.advisorPrice : kindPrice()))}</dd>
     </dl>
-    <div class="hold"><span class="dot"></span><span>${ai
-      ? `Po zaplacení prosím nezavírejte toto okno, odkaz ke konzultaci se otevře rovnou tady a zároveň Vám přijde e-mailem. Platí ${CFG.advisorHours} hodin, takže nic nespěchá.`
-      : `Po zaplacení prosím nezavírejte toto okno, čeká na Vás ještě krátký vstupní dotazník. Termín Vám držíme ${holdText(h)}. Jakmile platba dorazí, pošleme Vám potvrzení a pozvánku do kalendáře.`}</span></div>
+    <div class="hold"><span class="dot"></span><span>${ai ? tr('holdNoteAdvisor') : tr('holdNoteSlot', holdText(h))}</span></div>
     ${isExam() ? `<div class="nextup">
-      <p class="small-caps">Co se stane po zaplacení</p>
+      <p class="small-caps">${tr('nextupTitle')}</p>
       <ol>
-        <li>Obratem Vám e-mailem přijde <b>žádanka na odběr krve</b> a potvrzení termínu.</li>
-        <li>Spolu s tím dostanete klientskou dokumentaci: <b>informovaný souhlas</b>
-          a <b>návrh Smlouvy o zdravotní péči</b>. Podepisuje se v den lékařského vyšetření.</li>
-        <li>S žádankou zajdete na odběrové místo Synlab, nejpozději dva dny před vyšetřením. Výsledky bývají do 48 hodin.</li>
-        <li>Vyšetření trvá ${CFG.examDuration} minut. Lékař projde výsledky s Vámi a posoudí, jestli je terapie vhodná.</li>
-        <li>Když ji schválí, nastaví dávkování a vystaví recept. Při osobním vyšetření
-          dostanete léčivo rovnou u nás, hned po podpisu smlouvy, při online vyšetření
-          Vám obratem přijde e-recept.</li>
+        ${tr('nextupList')}
       </ol></div>` : ''}
     <div class="paychoice">
-      <p class="small-caps" style="margin-bottom:12px">Vyberte způsob platby</p>
+      <p class="small-caps" style="margin-bottom:12px">${tr('payChoose')}</p>
       ${ai ? '' : `<p class="fine">${lhutaVeta(h.minHours, h.lateForfeits)}</p>`}
       ${h.checkoutUrl ? `<div class="payopt">
-        <div class="payhead"><b>Kartou, Apple Pay nebo Google Pay</b><span class="paytag fast">Rezervace termínu ihned</span></div>
-        <a class="btn pri" href="${esc(h.checkoutUrl)}" onclick="this.textContent='Přesměrováváme…';this.style.pointerEvents='none'">Zaplatit kartou</a>
-        <p class="fine" style="margin-top:10px">Přesměrujeme Vás na zabezpečenou platební bránu Stripe. Po zaplacení je termín okamžitě potvrzený.</p>
+        <div class="payhead"><b>${tr('payCardHead')}</b><span class="paytag fast">${tr('payCardTag')}</span></div>
+        <a class="btn pri" href="${esc(h.checkoutUrl)}" onclick="this.textContent='${tr('payCardRedirect')}';this.style.pointerEvents='none'">${tr('payCardBtn')}</a>
+        <p class="fine" style="margin-top:10px">${tr('payCardFine')}</p>
       </div>
-      <div class="paysep">nebo</div>` : ''}
+      <div class="paysep">${tr('payOr')}</div>` : ''}
       <div class="payopt">
-        <div class="payhead"><b>Převodem přes QR kód</b><p class="fine">Naskenujte QR kód v bankovní aplikaci. Zvolte možnost okamžité platby. Platbu obdržíme obvykle ihned.</p></div>
-        <div class="qrwrap"><div class="qr" id="payQr" aria-label="QR platba"></div>
-          <dl><dt>Částka</dt><dd>${fmt(h.amount || kindPrice())} Kč</dd>
-            <dt>Účet</dt><dd>${esc(h.account || '2801448429/2010')}</dd>
-            <dt>Var. symbol</dt><dd>${esc(h.vs)}</dd></dl></div>
+        <div class="payhead"><b>${tr('payQrHead')}</b><p class="fine">${tr('payQrFine')}</p></div>
+        <div class="qrwrap"><div class="qr" id="payQr" aria-label="${tr('ariaQr')}"></div>
+          <dl><dt>${tr('summAmount')}</dt><dd>${money(h.amount || kindPrice())}</dd>
+            <dt>${tr('payAccount')}</dt><dd>${esc(h.account || '2801448429/2010')}</dd>
+            <dt>${tr('payVs')}</dt><dd>${esc(h.vs)}</dd></dl></div>
       </div>
     </div>
-    <div class="waiting"><span class="dot"></span><span>Čekáme na platbu…</span></div>`;
+    <div class="waiting"><span class="dot"></span><span>${tr('payWaiting')}</span></div>`;
 }
 
 
@@ -927,14 +1519,14 @@ async function submitReschedule(btn) {
   const M = S.manage, slot = S.booking.slot;
   if (!slot) return;
   const err = m => { const el = $('#manageErr'); if (el) el.textContent = m; };
-  err(''); btn.disabled = true; btn.textContent = 'Přesouváme…';
+  err(''); btn.disabled = true; btn.textContent = tr('btnMoving');
   try {
     const j = await api('reschedule', { vs: M.vs, t: M.t, slot }, 30000);
     S.manage = Object.assign({}, M, { done: 'reschedule', slot: j.slot || slot });
     S.booking.slot = null;
     rerender();
   } catch (x) {
-    btn.disabled = false; btn.textContent = 'Přesunout termín';
+    btn.disabled = false; btn.textContent = tr('btnMove');
     err(manageError(x));
     if (x && x.code === 'slot_taken') { slotCache = null; S.booking.slot = null; loadSlots(); }
   }
@@ -943,126 +1535,139 @@ async function submitReschedule(btn) {
 async function submitCancel(btn) {
   const M = S.manage;
   const err = m => { const el = $('#manageErr'); if (el) el.textContent = m; };
-  err(''); btn.disabled = true; btn.textContent = 'Rušíme…';
+  err(''); btn.disabled = true; btn.textContent = tr('btnCancelling');
   try {
     await api('cancel', { vs: M.vs, t: M.t }, 30000);
     S.manage = Object.assign({}, M, { done: 'cancel' });
     rerender();
   } catch (x) {
-    btn.disabled = false; btn.textContent = 'Ano, zrušit termín';
+    btn.disabled = false; btn.textContent = tr('btnCancelYes');
     err(manageError(x));
   }
 }
 
 /* ---------- správa termínu z odkazu v e-mailu ---------- */
 const MANAGE_ERRORS = {
-  bad_token: 'Odkaz už neplatí. Napište nám, termín vyřešíme.',
-  not_found: 'Rezervaci se nepodařilo najít.',
-  too_late: 'Termín je příliš blízko. Zavolejte nám prosím, domluvíme se.',
-  slot_taken: 'Tento termín už je bohužel zabraný. Vyberte prosím jiný.',
-  bad_status: 'Tuto rezervaci už nejde měnit.',
-  rc_invalid: 'Rodné číslo nesedí. Zkontrolujte ho prosím.',
-  rc_dob: 'Rodné číslo neodpovídá datu narození.',
-  bad_address: 'Zkontrolujte prosím adresu a PSČ.',
-  bad_height: 'Chybí nám výška ze screeningu. Zavolejte prosím na +420 775 481 700.',
-  bad_weight: 'Chybí nám váha ze screeningu. Zavolejte prosím na +420 775 481 700.',
-  bad_birthdate: 'Zkontrolujte prosím datum narození.',
-  bad_name: 'Vyplňte jméno i příjmení.',
-  no_consent: 'Bez souhlasu údaje laboratoři předat nemůžeme.',
-  bad_health: 'Doplňte prosím léky, alergie a otázku k onkologické léčbě.',
-  not_paid: 'Údaje doplníme až po úhradě. Jakmile platba dorazí, ozveme se e-mailem.',
-  disabled: 'Tuto rezervaci nejde doplnit. Napište nám prosím.'
+  bad_token: ['Odkaz už neplatí. Napište nám, termín vyřešíme.',
+    'This link is no longer valid. Write to us and we will sort the slot out.'],
+  not_found: ['Rezervaci se nepodařilo najít.', 'We could not find the booking.'],
+  too_late: ['Termín je příliš blízko. Zavolejte nám prosím, domluvíme se.',
+    'The slot is too close now. Please call us and we will sort it out.'],
+  slot_taken: ['Tento termín už je bohužel zabraný. Vyberte prosím jiný.',
+    'That slot has been taken. Please choose another one.'],
+  bad_status: ['Tuto rezervaci už nejde měnit.', 'This booking can no longer be changed.'],
+  rc_invalid: ['Rodné číslo nesedí. Zkontrolujte ho prosím.',
+    'The personal identification number does not look right. Please check it.'],
+  rc_dob: ['Rodné číslo neodpovídá datu narození.',
+    'The personal identification number does not match the date of birth.'],
+  bad_address: ['Zkontrolujte prosím adresu a PSČ.', 'Please check your address and postcode.'],
+  bad_height: ['Chybí nám výška ze screeningu. Zavolejte prosím na +420 775 481 700.',
+    'We are missing your height from the screening. Please call us on +420 775 481 700.'],
+  bad_weight: ['Chybí nám váha ze screeningu. Zavolejte prosím na +420 775 481 700.',
+    'We are missing your weight from the screening. Please call us on +420 775 481 700.'],
+  bad_birthdate: ['Zkontrolujte prosím datum narození.', 'Please check your date of birth.'],
+  bad_name: ['Vyplňte jméno i příjmení.', 'Please fill in both your first name and your surname.'],
+  no_consent: ['Bez souhlasu údaje laboratoři předat nemůžeme.',
+    'Without your consent we cannot pass the details to the laboratory.'],
+  bad_health: ['Doplňte prosím léky, alergie a otázku k onkologické léčbě.',
+    'Please add your medicines, allergies and the answer about cancer treatment.'],
+  not_paid: ['Údaje doplníme až po úhradě. Jakmile platba dorazí, ozveme se e-mailem.',
+    'We can only add the details once the payment has been made. As soon as it arrives, we will email you.'],
+  disabled: ['Tuto rezervaci nejde doplnit. Napište nám prosím.',
+    'Details cannot be added to this booking. Please write to us.']
 };
 
 function docsHTML() {
   const list = (S.manage && S.manage.docs) || [];
   if (!list.length) return '';
   return `<div class="callback" style="margin-top:clamp(20px,calc(1.8*var(--u)),calc(32px*var(--k)))">
-    <p class="small-caps">Vaše dokumenty</p>
-    <p class="fine" style="margin-top:8px">K nahlédnutí kdykoli. Podepisuje se až na klinice.</p>
+    <p class="small-caps">${tr('docsTitle')}</p>
+    <p class="fine" style="margin-top:8px">${tr('docsFine')}</p>
     ${list.map(d => `<a class="btn ghost" href="${esc(d.url)}" target="_blank" rel="noopener" style="margin-top:10px">${esc(d.name)}</a>`).join('')}
   </div>`;
 }
 
 function labFormHTML() {
   const M = S.manage;
-  if (M.dataDone) return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">Děkujeme</span>
-    <h3>Údaje máme</h3>
-    <p class="lead" style="margin-top:14px">Žádanku na odběr Vám pošleme po vstupní konzultaci a uhrazení vstupního screeningu.</p>
-    <button type="button" class="btn ghost" style="margin-top:20px" data-act="mskipdata">Zobrazit termín konzultace</button>
-    <p class="fine" style="margin-top:14px">Děkujeme, toto okno už můžete zavřít.</p></div>`;
+  if (M.dataDone) return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('thanks')}</span>
+    <h3>${tr('labDoneTitle')}</h3>
+    <p class="lead" style="margin-top:14px">${tr('labDoneLead')}</p>
+    <button type="button" class="btn ghost" style="margin-top:20px" data-act="mskipdata">${tr('labDoneShowSlot')}</button>
+    <p class="fine" style="margin-top:14px">${tr('labDoneClose')}</p></div>`;
 
-  return `<span class="eyebrow plain">Poslední krok</span><h3 class="grad">Vstupní dotazník</h3>
-    <p class="lead" style="margin-top:12px">Vyplňte ho prosím hned teď, laboratoř z něj vystaví žádanku a lékař podle něj připraví Váš protokol.</p>
+  return `<span class="eyebrow plain">${tr('intakeEyebrow')}</span><h3 class="grad">${tr('intakeTitle')}</h3>
+    <p class="lead" style="margin-top:12px">${tr('intakeLead')}</p>
     <div class="bform" style="margin-top:18px">
-      <div class="ufrow one">${uf('name', 'Jméno a příjmení podle průkazu', { autocomplete: 'name', placeholder: 'Jana Nováková' })}</div>
-      <div class="ufrow one">${uf('birthDate', 'Datum narození', { type: 'date' })}</div>
-      <div class="ufrow one">${uf('birthNumber', 'Rodné číslo', { inputmode: 'numeric', placeholder: 'devět nebo deset číslic, bez lomítka' })}</div>
-      <div class="ufrow one">${uf('insurance', 'Zdravotní pojišťovna nebo její kód (nepovinné)', { placeholder: 'VZP / 111' })}</div>
-      <div class="ufrow one">${uf('street', 'Ulice a číslo popisné', { autocomplete: 'street-address', placeholder: 'Chlumčanského 497/5' })}</div>
-      <div class="ufrow one">${uf('city', 'Město', { autocomplete: 'address-level2', placeholder: 'Praha 8-Libeň' })}</div>
-      <div class="ufrow one">${uf('zip', 'PSČ', { inputmode: 'numeric', autocomplete: 'postal-code', placeholder: '180 00' })}</div>
-      <p class="fsec">Zdravotní minimum pro lékaře</p>
-      <div class="ufrow one">${uf('meds', 'Jaké léky a doplňky pravidelně užíváte?', { placeholder: 'Žádné / Euthyrox, hořčík' })}</div>
-      <div class="ufrow one">${uf('oncology', 'Probíhá u Vás onkologická léčba?', { placeholder: 'Ne' })}</div>
-      <div class="ufrow one">${uf('pregnancy', 'Těhotenství, kojení nebo plán do 6 měsíců?', { placeholder: 'Ne' })}</div>
-      <p class="fsec">Doplňující údaje pro lékaře</p>
-      <div class="ufrow one">${uf('job', 'Práce a její charakter', { placeholder: 'Sedavá / aktivní / stresová' })}</div>
-      <div class="ufrow one">${uf('energy', 'Úroveň energie 1–10', { type: 'number', inputmode: 'numeric', placeholder: '6' })}</div>
-      <div class="ufrow one">${uf('digestion', 'Zažívací potíže', { placeholder: 'Nadýmání, zácpa, pálení žáhy…' })}</div>
-      <div class="ufrow one">${uf('gyn', 'Gynekologické či hormonální potíže', { placeholder: 'PMOS (PCOS), inzulinová rezistence…' })}</div>
-      <div class="ufrow one">${uf('pastAttempts', 'Dřívější pokusy o hubnutí a výsledek', { placeholder: 'Co jste zkoušel(a) a jak to dopadlo' })}</div>
-      <div class="ufrow one">${uf('pastDrugs', 'Užíval(a) jste léky na hubnutí?', { placeholder: 'Ne / Saxenda, Ozempic…' })}</div>
-      <div class="ufrow one">${uf('diet', 'Typický jídelníček: snídaně, oběd, večeře, svačiny, sladké', { placeholder: 'Klidně upřímně a stručně' })}</div>
-      <div class="ufrow one">${uf('water', 'Kolik čisté vody denně', { placeholder: '1,5 l' })}</div>
-      <div class="ufrow one">${uf('alcohol', 'Vztah k alkoholu', { placeholder: 'Nepiji / příležitostně' })}</div>
-      <div class="ufrow one">${uf('smoking', 'Kouření či nikotin', { placeholder: 'Nekouřím' })}</div>
-      <div class="ufrow one">${uf('limits', 'Pohybová omezení', { placeholder: 'Ne / bolesti zad, kolena' })}</div>
-      <div class="ufrow one">${uf('motivation', 'Co je Vaše hlavní motivace?', { placeholder: 'Proč do toho jdete' })}</div>
+      <div class="ufrow one">${uf('name', tr('lblNameId'), { autocomplete: 'name', placeholder: 'Jana Nováková' })}</div>
+      <div class="ufrow one">${uf('birthDate', tr('lblBirthDate'), { type: 'date' })}</div>
+      <div class="ufrow one">${uf('birthNumber', tr('lblBirthNumber'), { inputmode: 'numeric', placeholder: tr('phBirthNumber') })}</div>
+      <div class="ufrow one">${uf('insurance', tr('lblInsurance'), { placeholder: 'VZP / 111' })}</div>
+      <div class="ufrow one">${uf('street', tr('lblStreet'), { autocomplete: 'street-address', placeholder: 'Chlumčanského 497/5' })}</div>
+      <div class="ufrow one">${uf('city', tr('lblCity'), { autocomplete: 'address-level2', placeholder: 'Praha 8-Libeň' })}</div>
+      <div class="ufrow one">${uf('zip', tr('lblZip'), { inputmode: 'numeric', autocomplete: 'postal-code', placeholder: '180 00' })}</div>
+      <p class="fsec">${tr('secHealthMin')}</p>
+      <div class="ufrow one">${uf('meds', tr('qMeds'), { placeholder: tr('phMeds') })}</div>
+      <div class="ufrow one">${uf('oncology', tr('qOncology'), { placeholder: tr('phNo') })}</div>
+      <div class="ufrow one">${uf('pregnancy', tr('qPregnancy'), { placeholder: tr('phNo') })}</div>
+      <p class="fsec">${tr('secExtra')}</p>
+      <div class="ufrow one">${uf('job', tr('qJob'), { placeholder: tr('phJob') })}</div>
+      <div class="ufrow one">${uf('energy', tr('qEnergy'), { type: 'number', inputmode: 'numeric', placeholder: tr('phEnergy') })}</div>
+      <div class="ufrow one">${uf('digestion', tr('qDigestion'), { placeholder: tr('phDigestion') })}</div>
+      <div class="ufrow one">${uf('gyn', tr('qGyn'), { placeholder: tr('phGyn') })}</div>
+      <div class="ufrow one">${uf('pastAttempts', tr('qPastAttempts'), { placeholder: tr('phPastAttempts') })}</div>
+      <div class="ufrow one">${uf('pastDrugs', tr('qPastDrugs'), { placeholder: tr('phPastDrugs') })}</div>
+      <div class="ufrow one">${uf('diet', tr('qDiet'), { placeholder: tr('phDiet') })}</div>
+      <div class="ufrow one">${uf('water', tr('qWater'), { placeholder: tr('phWater') })}</div>
+      <div class="ufrow one">${uf('alcohol', tr('qAlcohol'), { placeholder: tr('phAlcohol') })}</div>
+      <div class="ufrow one">${uf('smoking', tr('qSmoking'), { placeholder: tr('phSmoking') })}</div>
+      <div class="ufrow one">${uf('limits', tr('qLimits'), { placeholder: tr('phLimits') })}</div>
+      <div class="ufrow one">${uf('motivation', tr('qMotivation'), { placeholder: tr('phMotivation') })}</div>
       <label class="cbox"><input type="checkbox" id="c-lab" data-consent="labConsent" ${S.a.labConsent ? 'checked' : ''}><span class="box">${icon('i-check')}</span>
-        <span>Souhlasím, aby Aeternum Clinic předala tyto údaje smluvní laboratoři za účelem objednání odběru a provedení vyšetření.</span></label>
-      <button type="button" class="btn pri" id="labBtn">Odeslat údaje</button>
+        <span>${tr('consentLab')}</span></label>
+      <button type="button" class="btn pri" id="labBtn">${tr('labSendBtn')}</button>
       <span class="err" id="manageErr" role="alert"></span>
-      <p class="fine">Rodné číslo posíláme jen laboratoři. V e-mailech ho nikdy neuvádíme.</p>
+      <p class="fine">${tr('labRcFine')}</p>
     </div>`;
 }
 
+/* Otázky o životním stylu. Místo hotových textů tu stojí klíče do `T`,
+   takže se znění vybere až při vykreslení a přepínač jazyka je překreslí. */
 const LIFESTYLE_Q = [
-  ['job', 'Práce a její charakter', 'Sedavá / aktivní / stresová'],
-  ['energy', 'Úroveň energie 1–10', '6'],
-  ['digestion', 'Zažívací potíže', 'Nadýmání, zácpa, pálení žáhy… / žádné'],
-  ['gyn', 'Gynekologické či hormonální potíže', 'PMOS (PCOS), inzulinová rezistence… / žádné'],
-  ['pastAttempts', 'Dřívější pokusy o hubnutí a výsledek', 'Co jste zkoušel(a) a jak to dopadlo'],
-  ['pastDrugs', 'Užíval(a) jste léky na hubnutí?', 'Ne / Saxenda, Ozempic…'],
-  ['dietBreakfast', 'Snídaně', 'Co obvykle snídáte, nebo že nesnídáte'],
-  ['dietSnack1', 'Dopolední svačina', 'Ovoce, nic, káva…'],
-  ['dietLunch', 'Oběd', 'Co bývá nejčastěji'],
-  ['dietSnack2', 'Odpolední svačina nebo snack', 'Sušenka, jogurt, nic…'],
-  ['dietDinner', 'Večeře', 'Co a kolem kolika hodin'],
-  ['dietSweet', 'Sladká nebo slaná tečka', 'Upřímně: čokoláda, chipsy, nic'],
-  ['dietDrinks', 'Co pijete přes den', 'Voda, káva, slazené, alkohol'],
-  ['water', 'Kolik čisté vody denně', '1,5 l'],
-  ['alcohol', 'Vztah k alkoholu', 'Nepiji / příležitostně'],
-  ['smoking', 'Kouření či nikotin', 'Nekouřím'],
-  ['limits', 'Pohybová omezení', 'Ne / bolesti zad, kolena'],
-  ['motivation', 'Co je Vaše hlavní motivace?', 'Proč do toho jdete'],
-  ['readiness', 'Jste připraven(a) změnit stravu a pohyb?', 'Ano / mám obavy z…']
+  ['job', 'qJob', 'phJob'],
+  ['energy', 'qEnergy', 'phEnergy'],
+  ['digestion', 'qDigestion', 'phDigestion2'],
+  ['gyn', 'qGyn', 'phGyn2'],
+  ['pastAttempts', 'qPastAttempts', 'phPastAttempts'],
+  ['pastDrugs', 'qPastDrugs', 'phPastDrugs'],
+  ['dietBreakfast', 'qDietBreakfast', 'phDietBreakfast'],
+  ['dietSnack1', 'qDietSnack1', 'phDietSnack1'],
+  ['dietLunch', 'qDietLunch', 'phDietLunch'],
+  ['dietSnack2', 'qDietSnack2', 'phDietSnack2'],
+  ['dietDinner', 'qDietDinner', 'phDietDinner'],
+  ['dietSweet', 'qDietSweet', 'phDietSweet'],
+  ['dietDrinks', 'qDietDrinks', 'phDietDrinks'],
+  ['water', 'qWater', 'phWater'],
+  ['alcohol', 'qAlcohol', 'phAlcohol'],
+  ['smoking', 'qSmoking', 'phSmoking'],
+  ['limits', 'qLimits', 'phLimits'],
+  ['motivation', 'qMotivation', 'phMotivation'],
+  ['readiness', 'qReadiness', 'phReadiness']
 ];
 
 function lifestyleFormHTML() {
   const M = S.manage;
   if (M.lifestyleDone) {
-    return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">Děkujeme</span>
-      <h3>Máme to</h3>
-      <p class="lead" style="margin-top:14px">Lékař i trenér si to přečtou před Vaším vyšetřením, takže se Vás na to nebudeme ptát znovu.</p></div>`;
+    return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('thanks')}</span>
+      <h3>${tr('lifeDoneTitle')}</h3>
+      <p class="lead" style="margin-top:14px">${tr('lifeDoneLead')}</p></div>`;
   }
-  return `<span class="eyebrow">Ještě pár otázek</span><h3>Jak žijete</h3>
-    <p class="lead" style="margin-top:12px">Z těchhle odpovědí staví lékař s trenérem Váš program. Nespěchá to a nic tím neblokujete, termín máte potvrzený.</p>
+  return `<span class="eyebrow">${tr('lifeEyebrow')}</span><h3>${tr('lifeTitle')}</h3>
+    <p class="lead" style="margin-top:12px">${tr('lifeLead')}</p>
     <div class="bform" style="margin-top:18px">
       ${LIFESTYLE_Q.map(q => (q[0] === 'dietBreakfast'
-        ? `<p class="fsec">Typický den na talíři</p><p class="fine">Klidně upřímně, tohle není zkouška a trenér s tím pracuje líp než s „jím normálně“.</p><div class="ufrow one">${uf(q[0], q[1], { placeholder: q[2] })}</div>`
-        : `<div class="ufrow one">${uf(q[0], q[1], { placeholder: q[2] })}</div>`)).join('')}
-      <button type="button" class="btn pri" id="lifeBtn">Odeslat</button>
+        ? `<p class="fsec">${tr('lifeDietSec')}</p><p class="fine">${tr('lifeDietFine')}</p><div class="ufrow one">${uf(q[0], tr(q[1]), { placeholder: tr(q[2]) })}</div>`
+        : `<div class="ufrow one">${uf(q[0], tr(q[1]), { placeholder: tr(q[2]) })}</div>`)).join('')}
+      <button type="button" class="btn pri" id="lifeBtn">${tr('btnSend')}</button>
       <span class="err" id="manageErr" role="alert"></span>
     </div>`;
 }
@@ -1072,10 +1677,10 @@ async function submitLifestyle(btn) {
   const err = m => { const el = $('#manageErr'); if (el) el.textContent = m; };
   err('');
   for (const q of LIFESTYLE_Q) {
-    if (!(a[q[0]] || '').toString().trim()) return err('Vyplňte prosím: ' + q[1]);
+    if (!(a[q[0]] || '').toString().trim()) return err(tr('errFillIn', tr(q[1])));
   }
   const label = btn.textContent;
-  btn.disabled = true; btn.textContent = 'Odesíláme…';
+  btn.disabled = true; btn.textContent = tr('btnSending');
   try {
     const telo = { vs: M.vs, t: M.t };
     LIFESTYLE_Q.forEach(q => { telo[q[0]] = (a[q[0]] || '').toString().trim(); });
@@ -1101,28 +1706,20 @@ async function submitLabData(btn) {
   const err = m => { const el = $('#manageErr'); if (el) el.textContent = m; };
   err('');
   const a = S.a;
-  if (!a.name || !/\s/.test(a.name.trim())) return err('Vyplňte jméno i příjmení.');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthDate || '')) return err('Vyplňte datum narození.');
-  if (!/^\d{9,10}$/.test(rcOcistit(a.birthNumber))) return err('Rodné číslo zadejte jako devět nebo deset číslic, bez lomítka a bez mezer.');
-  if (!a.street || !a.city || !/^\d{3}\s?\d{2}$/.test((a.zip || '').trim())) return err('Vyplňte prosím celou adresu včetně PSČ.');
-  if (!(a.meds || '').toString().trim()) return err('Vyplňte prosím: Jaké léky a doplňky pravidelně užíváte?');
-  if (!(a.oncology || '').toString().trim()) return err('Vyplňte prosím: Probíhá u Vás onkologická léčba?');
-  if (!(a.pregnancy || '').toString().trim()) return err('Vyplňte prosím: Těhotenství, kojení nebo plán do 6 měsíců?');
-  if (!(a.job || '').toString().trim()) return err('Vyplňte prosím: Práce a její charakter');
-  if (!(a.energy || '').toString().trim()) return err('Vyplňte prosím: Úroveň energie 1–10');
-  if (!(a.digestion || '').toString().trim()) return err('Vyplňte prosím: Zažívací potíže');
-  if (!(a.gyn || '').toString().trim()) return err('Vyplňte prosím: Gynekologické či hormonální potíže');
-  if (!(a.pastAttempts || '').toString().trim()) return err('Vyplňte prosím: Dřívější pokusy o hubnutí a výsledek');
-  if (!(a.pastDrugs || '').toString().trim()) return err('Vyplňte prosím: Užíval(a) jste léky na hubnutí?');
-  if (!(a.diet || '').toString().trim()) return err('Vyplňte prosím: Typický jídelníček: snídaně, oběd, večeře, svačiny, sladké');
-  if (!(a.water || '').toString().trim()) return err('Vyplňte prosím: Kolik čisté vody denně');
-  if (!(a.alcohol || '').toString().trim()) return err('Vyplňte prosím: Vztah k alkoholu');
-  if (!(a.smoking || '').toString().trim()) return err('Vyplňte prosím: Kouření či nikotin');
-  if (!(a.limits || '').toString().trim()) return err('Vyplňte prosím: Pohybová omezení');
-  if (!(a.motivation || '').toString().trim()) return err('Vyplňte prosím: Co je Vaše hlavní motivace?');
-  if (!a.labConsent) return err('Bez souhlasu údaje laboratoři předat nemůžeme.');
+  if (!a.name || !/\s/.test(a.name.trim())) return err(tr('errNameFull'));
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthDate || '')) return err(tr('errBirthDateShort'));
+  if (!/^\d{9,10}$/.test(rcOcistit(a.birthNumber))) return err(tr('errBirthNumber'));
+  if (!a.street || !a.city || !/^\d{3}\s?\d{2}$/.test((a.zip || '').trim())) return err(tr('errAddressFull'));
+  /* Povinné otázky dotazníku. Popisek se bere ze stejného klíče jako
+     v formuláři, takže hláška mluví přesně tím jazykem, v jakém se klient
+     na otázku kouká. */
+  for (const k of ['meds', 'oncology', 'pregnancy', 'job', 'energy', 'digestion', 'gyn',
+    'pastAttempts', 'pastDrugs', 'diet', 'water', 'alcohol', 'smoking', 'limits', 'motivation']) {
+    if (!(a[k] || '').toString().trim()) return err(tr('errFillIn', tr('q' + k[0].toUpperCase() + k.slice(1))));
+  }
+  if (!a.labConsent) return err(tr('errNoLabConsent'));
   const label = btn.textContent;
-  btn.disabled = true; btn.textContent = 'Odesíláme…';
+  btn.disabled = true; btn.textContent = tr('btnSending');
   try {
     await api('labData', {
       vs: M.vs, t: M.t, name: a.name.trim(), birthDate: a.birthDate, birthNumber: a.birthNumber.trim(),
@@ -1144,28 +1741,31 @@ async function submitLabData(btn) {
     err(manageError(x));
   }
 }
-const manageError = x => MANAGE_ERRORS[x && x.code] || ('Nepodařilo se to. Zkuste to prosím znovu, nebo zavolejte na ' + CFG.phone + '.');
+const manageError = x => {
+  const p = MANAGE_ERRORS[x && x.code];
+  return p ? p[isEn() ? 1 : 0] : tr('errGenericCall');
+};
 
 function manageWhen(iso) {
   const d = new Date(iso);
-  return `${DOW[d.getDay()]} ${d.getDate()}. ${MON[d.getMonth()]}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return `${dateLong(d)}, ${hhmm(d)}`;
 }
 
 function managePanelHTML() {
   const M = S.manage;
-  if (M.loading) return `<span class="eyebrow">Váš termín</span><h3>Načítáme rezervaci…</h3>`;
-  if (M.gone) return `<span class="eyebrow">Váš termín</span><h3>Rezervaci nenajdeme</h3>
-    <p class="lead" style="margin-top:14px">${esc(M.err || 'Odkaz už neplatí.')}</p>
-    <p class="fine" style="margin-top:14px">Zavolejte nám na ${esc(CFG.phone)} nebo napište na ${esc(CFG.email || 'info@aeternumclinic.cz')}.</p>
-    <button type="button" class="btn ghost" style="margin-top:18px" data-act="restart">Nová rezervace</button>`;
-  if (M.done === 'cancel') return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">Zrušeno</span>
-    <h3>Termín jsme zrušili</h3>
-    <p class="lead" style="margin-top:14px">Potvrzení jsme poslali e-mailem. Uhrazený poplatek nepropadá, převedeme ho na nový termín.</p>
-    <button type="button" class="btn pri" style="margin-top:20px" data-act="restart">Vybrat nový termín</button></div>`;
-  if (M.done === 'reschedule') return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">Přesunuto</span>
-    <h3>Nový termín je Váš</h3>
-    <p class="lead" style="margin-top:14px">${esc(manageWhen(M.slot))}, ${M.type === 'online' ? 'online' : 'osobně v Praze'}.</p>
-    <p class="lead" style="margin-top:12px">Potvrzení a novou pozvánku do kalendáře jsme poslali e-mailem.</p></div>`;
+  if (M.loading) return `<span class="eyebrow">${tr('mYourSlot')}</span><h3>${tr('mLoading')}</h3>`;
+  if (M.gone) return `<span class="eyebrow">${tr('mYourSlot')}</span><h3>${tr('mGoneTitle')}</h3>
+    <p class="lead" style="margin-top:14px">${esc(M.err || tr('mGoneDefault'))}</p>
+    <p class="fine" style="margin-top:14px">${tr('mGoneFine')}</p>
+    <button type="button" class="btn ghost" style="margin-top:18px" data-act="restart">${tr('navRestart')}</button>`;
+  if (M.done === 'cancel') return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('mCancelled')}</span>
+    <h3>${tr('mCancelledTitle')}</h3>
+    <p class="lead" style="margin-top:14px">${tr('mCancelledLead')}</p>
+    <button type="button" class="btn pri" style="margin-top:20px" data-act="restart">${tr('mPickNewBtn')}</button></div>`;
+  if (M.done === 'reschedule') return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('mMoved')}</span>
+    <h3>${tr('mMovedTitle')}</h3>
+    <p class="lead" style="margin-top:14px">${tr('mMovedLead', manageWhen(M.slot), M.type)}</p>
+    <p class="lead" style="margin-top:12px">${tr('mMovedMail')}</p></div>`;
 
   if ((M.needsData || M.dataDone) && M.mode !== 'reschedule' && M.mode !== 'cancel') return labFormHTML();
   /* Lifestyle anamnéza. Totožnost a údaje pro laboratoř už máme z objednávky,
@@ -1173,35 +1773,35 @@ function managePanelHTML() {
      neblokuje, proto se ptá až tady a ne před platbou. */
   if ((M.needsLifestyle || M.lifestyleDone) && M.mode !== 'reschedule' && M.mode !== 'cancel') return lifestyleFormHTML();
 
-  const head = `<span class="eyebrow">Váš termín</span><h3>${esc(manageWhen(M.slot))}</h3>
-    <p class="lead" style="margin-top:12px">${M.type === 'online' ? 'Online' : 'Osobně v Praze'} · ${CFG.duration} minut${M.status === 'čeká na platbu' ? ' · čeká na úhradu' : ''}</p>`;
+  const head = `<span class="eyebrow">${tr('mYourSlot')}</span><h3>${esc(manageWhen(M.slot))}</h3>
+    <p class="lead" style="margin-top:12px">${tr('mHeadLine', M.type, M.status)}</p>`;
 
   /* Termín po konci konzultace měnit nelze, pokud klinika neoznačila, že klient
-     nedorazil — „už proběhla“ je na to jiná věta než „zbývá méně než“.
-     Počet hodin se bere z rezervace: stávalo tu natvrdo „méně než hodina“,
+     nedorazil — „už proběhla" je na to jiná věta než „zbývá méně než".
+     Počet hodin se bere z rezervace: stávalo tu natvrdo „méně než hodina",
      což bylo o jedenáct hodin vedle a klient podle toho čekal. */
   if (!M.changeable) return head +
     `<p class="fine" style="margin-top:18px">${new Date(M.slot).getTime() < Date.now()
-      ? `${isExam() ? 'Tohle vyšetření' : 'Tahle konzultace'} už proběhlo, online ho přesunout nejde.`
-      : `Termín už online měnit nejde, protože do ${isExam() ? 'vyšetření' : 'konzultace'} zbývá méně než ${M.minHours || (isExam() ? 12 : 8)} hodin.`} Zavolejte nám na ${esc(CFG.phone)} a domluvíme se.</p>`;
+      ? tr('mPastNoChange')
+      : tr('mTooSoon', M.minHours || (isExam() ? 12 : 8))}${tr('mCallUs')}</p>`;
 
-  if (M.mode === 'reschedule') return head + `<p class="small-caps" style="margin-top:22px">Vyberte nový termín</p>
+  if (M.mode === 'reschedule') return head + `<p class="small-caps" style="margin-top:22px">${tr('mPickNew')}</p>
     ${slotsHTML(false)}
-    ${S.booking.slot ? `<p class="picked">${icon('i-check')}<span>Nově: <b>${esc(manageWhen(S.booking.slot))}</b></span></p>` : ''}
-    <button type="button" class="btn pri" id="reschedBtn" style="margin-top:18px"${S.booking.slot ? '' : ' disabled'}>Přesunout termín</button>
-    <button type="button" class="btn ghost" style="margin-top:10px" data-act="mcancelmode">Zpět</button>
+    ${S.booking.slot ? `<p class="picked">${icon('i-check')}<span>${tr('mNewIs', manageWhen(S.booking.slot))}</span></p>` : ''}
+    <button type="button" class="btn pri" id="reschedBtn" style="margin-top:18px"${S.booking.slot ? '' : ' disabled'}>${tr('btnMove')}</button>
+    <button type="button" class="btn ghost" style="margin-top:10px" data-act="mcancelmode">${tr('mBack')}</button>
     <span class="err" id="manageErr" role="alert"></span>`;
 
-  if (M.mode === 'cancel') return head + `<p class="lead" style="margin-top:20px">Opravdu termín zrušit? Uhrazený poplatek nepropadá, převedeme ho na nový termín.</p>
-    <button type="button" class="btn soft-crit" id="cancelBtn" style="margin-top:18px">Ano, zrušit termín</button>
-    <button type="button" class="btn ghost" style="margin-top:10px" data-act="mcancelmode">Zpět</button>
+  if (M.mode === 'cancel') return head + `<p class="lead" style="margin-top:20px">${tr('mCancelAsk')}</p>
+    <button type="button" class="btn soft-crit" id="cancelBtn" style="margin-top:18px">${tr('btnCancelYes')}</button>
+    <button type="button" class="btn ghost" style="margin-top:10px" data-act="mcancelmode">${tr('mBack')}</button>
     <span class="err" id="manageErr" role="alert"></span>`;
 
-  return head + labHTML() + docsHTML() + `<button type="button" class="btn pri" style="margin-top:22px" data-act="mreschedule">Přesunout termín</button>
-    <button type="button" class="btn ghost" style="margin-top:10px" data-act="mcancel">Zrušit rezervaci</button>
+  return head + labHTML() + docsHTML() + `<button type="button" class="btn pri" style="margin-top:22px" data-act="mreschedule">${tr('btnMove')}</button>
+    <button type="button" class="btn ghost" style="margin-top:10px" data-act="mcancel">${tr('mCancelBtn')}</button>
     <p class="fine" style="margin-top:16px">${new Date(M.slot).getTime() < Date.now()
-      ? 'Původní konzultace proběhla bez Vás, nový termín si vyberte, kdy se Vám hodí. Platit znovu nic nebudete.'
-      : `${lhutaVeta(M.minHours, M.lateForfeits)} Vždycky tady, ne telefonem.`}</p>`;
+      ? tr('mMissedFine')
+      : lhutaVeta(M.minHours, M.lateForfeits) + tr('mAlwaysHere')}</p>`;
 }
 
 /* Potvrzení odběru krve. Bez něj nemá vyšetření smysl: laboratoř potřebuje
@@ -1210,13 +1810,13 @@ function managePanelHTML() {
 function labHTML() {
   const M = S.manage || {};
   if (!M.labNeeded) return '';
-  if (M.labDone) return `<div class="labok">${icon('i-check')}<span>Odběr máte potvrzený. Výsledky bude mít lékař u vyšetření.</span></div>`;
+  if (M.labDone) return `<div class="labok">${icon('i-check')}<span>${tr('labOk')}</span></div>`;
   const dokdy = M.labDeadline ? manageWhen(M.labDeadline) : '';
   return `<div class="labask">
-    <p class="small-caps">Odběr krve</p>
-    <p class="lead" style="margin-top:8px">Až budete mít odběr za sebou, dejte nám tu o tom vědět. Podle toho víme, že má vyšetření smysl.</p>
-    ${dokdy ? `<p class="fine" style="margin-top:10px">Stihnout ho musíte <b>do ${esc(dokdy)}</b>. Kdo odběr nepotvrdí, tomu termín musíme přesunout.</p>` : ''}
-    <button type="button" class="btn pri" style="margin-top:14px" data-act="mlabdone">Byl jsem na odběru</button>
+    <p class="small-caps">${tr('labAskTitle')}</p>
+    <p class="lead" style="margin-top:8px">${tr('labAskLead')}</p>
+    ${dokdy ? `<p class="fine" style="margin-top:10px">${tr('labAskDeadline', dokdy)}</p>` : ''}
+    <button type="button" class="btn pri" style="margin-top:14px" data-act="mlabdone">${tr('labDoneBtn')}</button>
     <span class="err" id="labErr" role="alert"></span>
   </div>`;
 }
@@ -1241,6 +1841,7 @@ async function loadManage(vs, t) {
 /* ---------- události ---------- */
 document.addEventListener('click', async e => {
   const b = e.target.closest('button, a'); if (!b) return;
+  if (b.dataset.lang) { setLang(b.dataset.lang); return; }
   if (b.dataset.act === 'restart') { resetAll(); return; }
   /* Zkratka k lékaři. Marcelovo zadání 26. 11. 2026: kdo má jasno, nemusí
      platit konzultaci a jde rovnou na vyšetření. Celá cesta už existuje
@@ -1279,7 +1880,7 @@ document.addEventListener('click', async e => {
     } catch (e) {
       b.disabled = false;
       const err = document.getElementById('labErr');
-      if (err) err.textContent = 'Potvrzení se nepodařilo uložit. Zkuste to prosím ještě jednou.';
+      if (err) err.textContent = tr('labErrSave');
     }
     return;
   }
@@ -1336,61 +1937,74 @@ function demoSlots() {
 }
 
 const BOOK_ERRORS = {
-  slot_taken: 'Tento termín už je bohužel zabraný. Vyberte prosím jiný.',
-  slot_past: 'Tento termín je příliš brzy. Vyberte prosím pozdější.',
-  bad_slot: 'S termínem se něco pokazilo. Vyberte ho prosím znovu.',
-  bad_name: 'Vyplňte prosím jméno i příjmení.',
-  bad_email: 'Zadejte prosím platný e-mail.',
-  bad_phone: 'Telefon zadejte ve tvaru +420 777 123 456.',
-  no_consent: 'Pro rezervaci je potřeba souhlas.',
-  bad_address: 'Zkontrolujte prosím adresu a PSČ.',
-  busy: 'Zrovna teď rezervuje někdo jiný. Zkuste to prosím za chvíli.',
-  sheet_missing: 'Rezervační systém se právě připravuje. Zavolejte nám prosím na ',
-  calendar_missing: 'Rezervační systém se právě připravuje. Zavolejte nám prosím na ',
-  rate_limited: 'Příliš mnoho pokusů. Zkuste to prosím za chvíli.',
-  need_screening: 'Konzultace s Marcelem AI navazuje na vyplněný e-screening. Vyplňte ho prosím nejdřív, nebo si vyberte konzultanta.',
-  contra_block: 'Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme. Zavolejte nám prosím na +420 775 481 700, Vaše možnosti rádi probereme.',
-  advisor_contra: 'Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme, a konzultaci bychom Vám tedy prodávali zbytečně. Zavolejte nám prosím na +420 775 481 700.',
-  advisor_off: 'Marcela AI právě dolaďujeme. Vyberte si prosím konzultanta, online nebo osobně v Praze.'
+  slot_taken: ['Tento termín už je bohužel zabraný. Vyberte prosím jiný.',
+    'That slot has just been taken. Please choose another one.'],
+  slot_past: ['Tento termín je příliš brzy. Vyberte prosím pozdější.',
+    'That slot is too soon. Please choose a later one.'],
+  bad_slot: ['S termínem se něco pokazilo. Vyberte ho prosím znovu.',
+    'Something went wrong with the slot. Please choose it again.'],
+  bad_name: ['Vyplňte prosím jméno i příjmení.', 'Please fill in both your first name and your surname.'],
+  bad_email: ['Zadejte prosím platný e-mail.', 'Please enter a valid email address.'],
+  bad_phone: ['Telefon zadejte ve tvaru +420 777 123 456.',
+    'Enter your phone number in the form +420 777 123 456.'],
+  no_consent: ['Pro rezervaci je potřeba souhlas.', 'Your consent is needed for the booking.'],
+  bad_address: ['Zkontrolujte prosím adresu a PSČ.', 'Please check your address and postcode.'],
+  busy: ['Zrovna teď rezervuje někdo jiný. Zkuste to prosím za chvíli.',
+    'Someone else is booking right now. Please try again in a moment.'],
+  /* Řetězec zakončený mezerou si nechá přilepit telefonní číslo. */
+  sheet_missing: ['Rezervační systém se právě připravuje. Zavolejte nám prosím na ',
+    'The booking system is being set up. Please call us on '],
+  calendar_missing: ['Rezervační systém se právě připravuje. Zavolejte nám prosím na ',
+    'The booking system is being set up. Please call us on '],
+  rate_limited: ['Příliš mnoho pokusů. Zkuste to prosím za chvíli.',
+    'Too many attempts. Please try again in a moment.'],
+  need_screening: ['Konzultace s Marcelem AI navazuje na vyplněný e-screening. Vyplňte ho prosím nejdřív, nebo si vyberte konzultanta.',
+    'A consultation with Marcel AI builds on a completed e-screening. Please complete the screening first, or choose a live coordinator.'],
+  contra_block: ['Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme. Zavolejte nám prosím na +420 775 481 700, Vaše možnosti rádi probereme.',
+    'Based on your questionnaire we cannot offer you the therapy. Please call us on +420 775 481 700 and we will gladly go through your options.'],
+  advisor_contra: ['Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme, a konzultaci bychom Vám tedy prodávali zbytečně. Zavolejte nám prosím na +420 775 481 700.',
+    'Based on your questionnaire we cannot offer you the therapy, so selling you a consultation would serve no purpose. Please call us on +420 775 481 700.'],
+  advisor_off: ['Marcela AI právě dolaďujeme. Vyberte si prosím konzultanta, online nebo osobně v Praze.',
+    'Marcel AI is being fine-tuned right now. Please choose a live coordinator, online or in person in Prague.']
 };
 function bookError(x) {
-  const code = x && x.code;
-  const m = BOOK_ERRORS[code];
+  const pair = BOOK_ERRORS[x && x.code];
+  const m = pair && pair[isEn() ? 1 : 0];
   if (m) return m.endsWith(' ') ? m + CFG.phone + '.' : m;
-  return 'Rezervaci se nepodařilo dokončit. Zkuste to prosím znovu, nebo nám zavolejte na ' + CFG.phone + '.';
+  return tr('errGenericBook');
 }
 async function submitBooking(btn) {
   const err = m => { const el = $('#bookErr'); if (el) el.textContent = m; };
   const ai = S.booking.type === 'advisor';
   err('');
-  if (!ai && !S.booking.slot) return err('Vyberte prosím čas konzultace.');
-  if (!S.a.name || !S.a.name.trim()) return err('Vyplňte prosím jméno a příjmení.');
-  if (!/\s/.test(S.a.name.trim())) return err('Doplňte prosím i příjmení.');
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((S.a.email || '').trim())) return err('Zadejte prosím platný e-mail.');
-  if (!/^\+?[\d\s]{9,16}$/.test((S.a.phone || '').trim())) return err('Telefon zadejte ve tvaru +420 777 123 456.');
-  if (!(S.a.street || '').trim()) return err('Vyplňte prosím ulici a číslo popisné.');
-  if (!(S.a.city || '').trim()) return err('Vyplňte prosím město.');
-  if (!/^\d{3}\s?\d{2}$/.test((S.a.zip || '').trim())) return err('PSČ zadejte ve tvaru 190 00.');
-  if (!S.a.bookConsent) return err('Pro rezervaci je potřeba souhlas.');
+  if (!ai && !S.booking.slot) return err(tr('errPickTime'));
+  if (!S.a.name || !S.a.name.trim()) return err(tr('errName'));
+  if (!/\s/.test(S.a.name.trim())) return err(tr('errSurname'));
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test((S.a.email || '').trim())) return err(tr('errEmail'));
+  if (!/^\+?[\d\s]{9,16}$/.test((S.a.phone || '').trim())) return err(tr('errPhone'));
+  if (!(S.a.street || '').trim()) return err(tr('errStreet'));
+  if (!(S.a.city || '').trim()) return err(tr('errCity'));
+  if (!/^\d{3}\s?\d{2}$/.test((S.a.zip || '').trim())) return err(tr('errZip'));
+  if (!S.a.bookConsent) return err(tr('errConsent'));
   /* Bez tohohle souhlasu klientovi zůstává čtrnáctidenní právo odstoupit i po
      termínu, který absolvoval. Proto se na něj čeká stejně jako na ten první —
      není to drobné písmo, je to podmínka objednávky. */
-  if (!S.a.startNow) return err('Zaškrtněte prosím i druhý souhlas, bez něj rezervaci založit nemůžeme.');
+  if (!S.a.startNow) return err(tr('errStartNow'));
   /* Obchodní podmínky se do 26. 11. 2026 jen potvrzovaly objednávkou, větou pod
      tlačítkem. U částky za vstupní screening chceme aktivní souhlas, ne potvrzení
      jednáním. Drží se zvlášť od souhlasu se zpracováním údajů schválně: je to jiný
      právní důvod a slučovat je do jednoho zaškrtávátka se nemá. */
-  if (!S.a.termsConsent) return err('Prosím zaškrtněte souhlas s obchodními podmínkami.');
+  if (!S.a.termsConsent) return err(tr('errTerms'));
   if (isExam()) { const e = examFieldsError(); if (e) return err(e); }
 
   btn.disabled = true;
-  btn.innerHTML = ai ? '<span class="sp"></span>Připravuji platbu…' : '<span class="sp"></span>Blokuji termín…';
+  btn.innerHTML = '<span class="sp"></span>' + tr(ai ? 'btnPreparingPay' : 'btnHoldingSlot');
   const wait = document.createElement('p');
   wait.className = 'fine';
   wait.style.textAlign = 'center';
-  wait.textContent = ai ? 'Připravujeme platbu, chvilku strpení.' : 'Držíme pro Vás termín a připravujeme platbu, chvilku strpení.';
+  wait.textContent = tr(ai ? 'waitPayAdvisor' : 'waitPaySlot');
   btn.insertAdjacentElement('afterend', wait);
-  const cleanup = () => { wait.remove(); btn.innerHTML = ai ? `Objednat za ${fmt(CFG.advisorPrice)} Kč` : 'Rezervovat termín'; };
+  const cleanup = () => { wait.remove(); btn.innerHTML = tr(ai ? 'bookBtnAdvisor' : 'bookBtnSlot'); };
   try {
     let hold;
     if (CFG.apiUrl) {
@@ -1450,7 +2064,7 @@ async function showQr() {
     const q = window.qrcode(0, 'M'); q.addData(payload); q.make();
     box.innerHTML = q.createImgTag(5, 2, 'QR platba');
   } catch (e) {
-    box.textContent = 'QR kód najdete v e-mailu.';
+    box.textContent = tr('qrFallback');
     box.style.cssText = 'font-size:13px;color:#19191B;line-height:1.4;padding:16px;max-width:150px';
   }
 }
@@ -1500,7 +2114,9 @@ async function api(action, data, timeoutMs = 30000) {
   try {
     const res = await fetch(CFG.apiUrl, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action, sid: S.sid, ...data }), signal: ctrl.signal
+      /* `lang` je v každém požadavku: podle něj skript pozná, v jakém jazyce
+         psát klientovi e-maily a SMS, a zapsat sloupec Jazyk. */
+      body: JSON.stringify({ action, sid: S.sid, lang: LANG, ...data }), signal: ctrl.signal
     });
     const j = await res.json();
     if (!j.ok) { const e = new Error(j.error || 'api'); e.code = j.error; throw e; }
@@ -1528,7 +2144,7 @@ async function prefill() {
    proto se na to ptáme. */
 function resetAll() {
   const pending = S.booking && S.booking.hold && !S.booking.paid;
-  if (pending && !confirm('Rozdělaná rezervace se zruší a termín Vám přestaneme držet. Opravdu začít znovu?')) return;
+  if (pending && !confirm(tr('confirmRestart'))) return;
   clearInterval(pollTimer);
   slotCache = null;
   S = blank();
@@ -1560,38 +2176,65 @@ async function attendanceAction(att, vs, t, r, v) {
    nadpis, jiný výčet a žádný „druhý krok“, protože vyšetření je ten druhý
    krok. Texty jsou tady a ne v HTML proto, aby se stránka pro konzultaci
    vykreslila i bez javascriptu tak, jak má. */
-const EXAM_HERO = {
-  step: 'Druhý krok',
-  title: 'Lékařské<br><span class="light">vyšetření</span>',
-  lead: 'Vstupní screening u lékaře, který:',
-  bullets: ['Projde s Vámi výsledky krevních testů', 'Posoudí vhodnost terapie a nastaví dávkování', 'Vystaví recept a plán sledování'],
-  /* Délka i odstup musí souhlasit s konzultací a se serverem: vyšetření
-     trvá 40 minut (`CONFIG.KINDS.exam.minutes`) a laboratoři trvá zhruba
-     48 hodin, než pošle výsledky — lékař je má mít před sebou. */
-  fine: 'Cena zahrnuje odběr krve v Synlabu i lékařské vyšetření. Vyšetření trvá 40 minut a může proběhnout online nebo osobně v Praze. '
-    + 'Žádanku na odběr Vám pošleme hned po úhradě. Na odběr si musíte osobně zajít na odběrové místo a výsledky bývají obvykle do 48 hodin, '
-    + 'takže doporučujeme jít alespoň 3–4 dny před vyšetřením; když to nestíháte, zvolte radši pozdější termín vyšetření. '
-    + 'Vřele doporučujeme zajistit si k němu i analýzu složení těla, měření na InBody nebo podobném přístroji. '
-    + 'Povinná není, ale pomůže nám Váš případ posoudit výrazně přesněji: uvidíme poměr svalů a tuku, ne jen číslo na váze. '
-    + 'Dělají ji například fitness centra nebo i některé polikliniky; sami ji zatím provádíme jenom osobně v ordinaci.'
-};
+/* Texty levého sloupce jsou v `T` a ne v HTML proto, aby se stránka pro
+   konzultaci vykreslila i bez javascriptu tak, jak má: statické značkování
+   nese českou podobu konzultace, javascript ji přepíše podle druhu termínu
+   a jazyka. */
+function heroStep2HTML() {
+  return `<span class="eyebrow" style="margin-top:clamp(38px,calc(3.2*var(--u)),calc(58px*var(--k)))">${tr('heroStep2Eyebrow')}</span>` +
+    `<p class="notice" style="margin-top:clamp(10px,calc(0.8*var(--u)),calc(14px*var(--k)))"><span>⚠️</span><span>${tr('heroStep2Notice')}</span></p>` +
+    `<p class="reassure" style="margin-top:12px">${tr('heroStep2Reassure')}</p>`;
+}
 function applyKind() {
-  document.title = (isExam() ? 'Lékařské vyšetření' : 'Vstupní konzultace') + ' · Aeternum Clinic';
-  if (!isExam()) {
-    const f = document.getElementById('heroFine');
-    if (f) f.innerHTML = heroFineText();
-    return;
-  }
+  document.title = tr(isExam() ? 'titleExam' : 'titleConsult');
+  const md = document.querySelector('meta[name="description"]');
+  if (md) md.setAttribute('content', tr('metaDesc'));
   /* Odstavec nad odrážkami je u konzultace schovaný (hidden), ale vyšetření
      si do něj píše vlastní větu — tak ho při tom i odkryjeme. */
-  const set = (id, html) => { const el = document.getElementById(id); if (el) { el.innerHTML = html; el.hidden = false; } };
-  set('heroStep', EXAM_HERO.step);
-  set('heroTitle', EXAM_HERO.title);
-  set('heroLead', EXAM_HERO.lead);
-  set('heroBul', EXAM_HERO.bullets.map(b => `<div>${esc(b)}</div>`).join(''));
-  set('heroFine', EXAM_HERO.fine);
+  const set = (id, html, show) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.innerHTML = html;
+    if (show != null) el.hidden = !show;
+  };
+  const vys = isExam();
+  set('heroStep', tr(vys ? 'heroStepExam' : 'heroStepConsult'));
+  set('heroTitle', tr(vys ? 'heroTitleExam' : 'heroTitleConsult'));
+  set('heroLead', vys ? tr('heroLeadExam') : '', vys);
+  set('heroBul', tr(vys ? 'heroBulExam' : 'heroBulConsult').map(b => `<div>${esc(b)}</div>`).join(''));
+  set('heroFine', vys ? tr('heroFineExam') : heroFineText());
+  /* Vyšetření je samo tím druhým krokem, takže „co Vás čeká pak" u něj nemá co
+     dělat. Blok se jen schovává, ne maže: po přepnutí jazyka se musí dát
+     vykreslit znovu. */
   const step2 = document.getElementById('heroStep2');
-  if (step2) step2.remove();
+  if (step2) {
+    step2.hidden = vys;
+    if (!vys) step2.innerHTML = heroStep2HTML();
+  }
+}
+
+/* ---------- přepínač jazyka ---------- */
+function setLang(l) {
+  if (LANGS.indexOf(l) < 0) l = 'cs';
+  if (l === LANG) return;
+  LANG = l;
+  S.lang = l;
+  save();
+  applyLang();
+  /* Překreslí se celá obrazovka. Vyplněné odpovědi drží `S.a` a termín
+     `S.booking`, takže přepnutí uprostřed vyplňování nic nesmaže. */
+  rerender();
+}
+function applyLang() {
+  document.documentElement.lang = LANG;
+  LANGS.forEach(l => {
+    const b = document.getElementById('lang-' + l);
+    if (b) b.classList.toggle('active', l === LANG);
+  });
+  const nr = document.getElementById('restartBtn'); if (nr) nr.textContent = tr('navRestart');
+  const ws = document.getElementById('siteLink'); if (ws) ws.textContent = tr('navSite');
+  const gd = document.getElementById('gdprLink'); if (gd) gd.textContent = tr('footGdpr');
+  applyKind();
 }
 
 /* Cena screeningu v úvodní cedulce. Stála tam natvrdo a 24. 11. 2026, když
@@ -1604,6 +2247,12 @@ function applyKind() {
 
 /* ---------- start ---------- */
 load();
+/* Jazyk. `?lang=en` v adrese přebíjí uloženou volbu: odkaz ze screeningu
+   i z klientského e-mailu nese jazyk toho klienta, takže musí vyhrát nad
+   tím, co si kdy někdo na tomhle prohlížeči vybral. Volba se ukládá do
+   stejného objektu stavu jako zbytek, žádný nový klíč v prohlížeči. */
+LANG = langFromUrl() || (LANGS.indexOf(S.lang) >= 0 ? S.lang : 'cs');
+S.lang = LANG;
 if (URLP.get('id')) S.screeningId = URLP.get('id');
 /* Program, který si klient vybral už ve výsledku screeningu. Nese ho adresa,
    aby ho nemusel vybírat podruhé a aby ho měla rezervace zapsaný i u toho,
@@ -1620,7 +2269,7 @@ if (S.kind !== kindFromUrl) {
   slotCache = null;
   save();
 }
-applyKind();
+applyLang();
 
 const attAction = URLP.get('att');
 const manageVs = URLP.get('vs'), manageT = URLP.get('t');
@@ -1651,8 +2300,13 @@ if (attAction && manageVs && manageT) {
    tak se nemá rozpadnout číslo od jednotky („30 minut“, „4 970 Kč“).
    Běží i nad obsahem, který se dokresluje později. */
 const ORPHAN_RE = /(^|[\s(„"'»–—])((?:[aiksuvozAIKSUVOZ]|[Dd]o|[Nn]a|[Pp]o|[Zz]a|[Oo]d|[Vv]e|[Zz]e|[Ss]e|[Kk]e|[Pp]ro|[Pp]ři|[Bb]ez|[Nn]ad|[Pp]od|[Žž]e)) /g;
+/* Anglicky nemá český seznam předložek co dělat: „a" a „I" jsou slova a víc
+   než jednopísmenné předložky se v angličtině na konec řádku pověsit smí.
+   Číslo od jednotky se nerozpadá v obou jazycích. */
+const ORPHAN_EN_RE = /(^|[\s(„"'»–—])([aAI]) /g;
 function fixTextNode(n) {
-  const t = n.data.replace(ORPHAN_RE, '$1$2 ').replace(/(\d) (?=\S)/g, '$1 ');
+  const t = (isEn() ? n.data.replace(ORPHAN_EN_RE, '$1$2 ') : n.data.replace(ORPHAN_RE, '$1$2 '))
+    .replace(/(\d) (?=\S)/g, '$1 ');
   if (t !== n.data) n.data = t;
 }
 function fixOrphans(root) {
