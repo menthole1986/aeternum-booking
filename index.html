@@ -1382,6 +1382,10 @@ function formHTML() {
    potřeba chytit chybu dřív, než se zabere termín. */
 const EXAM_REQUIRED = [];
 
+/* Rodné číslo sbíráme i ukládáme bez lomítka. Kdo ho napíše, nemá důvod to
+   opravovat růčně — utřeme ho za něj, stejně jako mezery. */
+function rcOcistit(v) { return String(v || '').replace(/[\s\/]/g, ''); }
+
 /* Co po klientovi chceme před platbou: přesně to, co potřebuje laboratoř do
    žádanky, a nic navíc. Jméno, adresu, e-mail a telefon už formulář má, takže
    zbývá datum narození a rodné číslo — a výška s váhou u toho, u koho je
@@ -1394,10 +1398,6 @@ const EXAM_REQUIRED = [];
 function examFieldsError() {
   const a = S.a;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthDate || '')) return tr('errBirthDate');
-/* Rodné číslo sbíráme i ukládáme bez lomítka. Kdo ho napíše, nemá důvod to
-   opravovat růčně — utřeme ho za něj, stejně jako mezery. */
-function rcOcistit(v) { return String(v || '').replace(/[\s\/]/g, ''); }
-
   if (!/^\d{9,10}$/.test(rcOcistit(a.birthNumber))) return tr('errBirthNumber');
   if (!(Number(a.height) > 0 && Number(a.weight) > 0)) {
     const h = Number(a.height), w = Number(a.weight);
