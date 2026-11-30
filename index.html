@@ -1333,6 +1333,18 @@ function slotsHTML(withForm = true) {
     ${withForm ? formHTML() : ''}`;
 }
 
+/* Co o klientovi víme z konzultace a z e-screeningu. Ptát se na to ve
+   formuláři podruhé znamená říct mu, že jsme ho neposlouchali, takže se
+   pole předvyplní a klient je jen potvrdí nebo opraví. Co už má vyplněné
+   on sám, nepřepisujeme. Marcel 30. 11. 2026. */
+function prefillIntake(p) {
+  if (!p || typeof p !== 'object') return;
+  Object.keys(p).forEach(function (k) {
+    const v = String(p[k] == null ? '' : p[k]).trim();
+    if (v && !String(S.a[k] == null ? '' : S.a[k]).trim()) S.a[k] = v;
+  });
+}
+
 function uf(key, label, o = {}) {
   const val = S.a[key] ?? '';
   return `<div class="uf" id="w-${key}"><label for="f-${key}">${esc(label)}</label>
@@ -1837,6 +1849,7 @@ async function loadManage(vs, t) {
     if (j.street && !S.a.street) S.a.street = j.street;
     if (j.city && !S.a.city) S.a.city = j.city;
     if (j.zip && !S.a.zip) S.a.zip = j.zip;
+    prefillIntake(j.prefill);
   } catch (x) {
     S.manage = { vs, t, gone: true, err: manageError(x) };
   }
