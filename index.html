@@ -463,7 +463,7 @@ html,body{background:var(--ground);color:var(--ink)}
       <p class="lead" id="heroLead" hidden style="margin-top:clamp(16px,calc(1.4*var(--u)),calc(28px*var(--k)))"></p>
       <div class="bul" id="heroBul"><div>Seznámení s terapií redukce hmotnosti</div><div>Zodpovězení nejčastějších dotazů</div><div>Měření InBody</div><div>Příprava podkladů a dokumentace pro lékařské vyšetření</div><div>Žádanka na odběr krve</div></div>
       <p class="fine" id="heroFine" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))"></p>
-      <div id="heroStep2"><span class="eyebrow" style="margin-top:clamp(38px,calc(3.2*var(--u)),calc(58px*var(--k)))">Co Vás čeká pak</span><p class="notice" style="margin-top:clamp(10px,calc(0.8*var(--u)),calc(14px*var(--k)))"><span>⚠️</span><span>Pro posouzení vhodnosti terapie je nutné vstupní vyšetření krve, jehož výsledky bude mít lékař k dispozici, až se s Vámi setká osobně nebo online. Cena za odběr i vyšetření je <span id="heroExamPrice">3 970</span> Kč. Když si vezmete vstupní konzultaci, hradí se tato částka až po ní. Když ji přeskočíte, platí se rovnou při objednání k lékaři.</span></p><p class="reassure" style="margin-top:12px"><b>Ze screeningu nemusíte mít žádné obavy.</b> Ověřujeme jím, že je pro Vás terapie bezpečná a v jaké dávce začít.</p></div>
+      <div id="heroStep2"><span class="eyebrow" style="margin-top:clamp(38px,calc(3.2*var(--u)),calc(58px*var(--k)))">Co Vás čeká pak</span><p class="notice" style="margin-top:clamp(10px,calc(0.8*var(--u)),calc(14px*var(--k)))"><span>⚠️</span><span>Pro posouzení vhodnosti terapie je nutné vstupní vyšetření krve, jehož výsledky bude mít lékař k dispozici, až se s Vámi setká osobně nebo online. Cena za odběr i vyšetření je <span id="heroExamPrice">3 970</span> Kč. Když si vezmete vstupní konzultaci, hradí se tato částka až po ní. Když ji přeskočíte, platí se rovnou při objednání k lékaři.</span></p><p class="reassure" style="margin-top:12px"><b>Ze vstupního screeningu nemusíte mít žádné obavy.</b> Ověřujeme jím, že je pro Vás terapie bezpečná a v jaké dávce začít.</p></div>
     </div>
     <div class="panel" id="panel"></div>
   </div></div></main>
@@ -622,7 +622,7 @@ const T = {
       'after it. If you skip the consultation, you pay when you book the doctor.'
   ],
   heroStep2Reassure: [
-    '<b>Ze screeningu nemusíte mít žádné obavy.</b> Ověřujeme jím, že je pro Vás terapie bezpečná a v jaké dávce začít.',
+    '<b>Ze vstupního screeningu nemusíte mít žádné obavy.</b> Ověřujeme jím, že je pro Vás terapie bezpečná a v jaké dávce začít.',
     '<b>There is nothing to worry about in the initial screening.</b> It confirms that the therapy is safe for you and which dose to start with.'
   ],
 
@@ -757,13 +757,13 @@ const T = {
   /* ── AI konzultant ── */
   advisorBlock: [
     () => `<p><b>Nenechte se zmást. Žádné obecné odpovědi.</b> ${esc(CFG.advisorName)} je vysoce inteligentní digitální dvojče našeho reálného konzultanta, které si sám vyškolil podle svých vlastních zkušeností a konzultací s klienty.</p>
-    <p>Konzultace trvá zhruba 30 minut a je <b>individuální</b>: pracuje s Vašimi skutečnými čísly z tohohle screeningu a na jejich základě Vám připraví konkrétní návrh programu péče i s cenou. I proto je zpoplatněná. Spustí se hned po zaplacení a platí ${CFG.advisorHours} hodin, takže když zrovna spěcháte, nevadí: během té doby se k ní můžete vrátit a projít si ji znovu.</p>
+    <p>Konzultace trvá zhruba 30 minut a je <b>individuální</b>: pracuje s Vašimi skutečnými čísly z tohohle e-screeningu a na jejich základě Vám připraví konkrétní návrh programu péče i s cenou. I proto je zpoplatněná. Spustí se hned po zaplacení a platí ${CFG.advisorHours} hodin, takže když zrovna spěcháte, nevadí: během té doby se k ní můžete vrátit a projít si ji znovu.</p>
     <p>Živého konzultanta přitom <b>plnohodnotně nahrazuje</b>. Projdete to samé a na stejné úrovni a můžete se ptát na všechno, na co byste se eventuálně zeptali naživo. Je připravený téměř na všechno.</p>
     <p>Rozdíl je jenom v tom, že nečekáte na volný termín. O vhodnosti terapie ale vždycky rozhoduje lékař.</p>
     <p><b>Konzultace nekončí povídáním.</b> Na jejím konci Vás čeká to samé co po konzultaci s živým koordinátorem. Objedná Vás k <b>lékařskému vyšetření</b> a pošleme Vám <b>žádanku na odběr krve</b>. K tomu od něj dostanete klientskou dokumentaci, sestavenou podle toho, na čem se spolu během konzultace domluvíte.</p>
 `,
     () => `<p><b>Do not be misled. No generic answers.</b> ${esc(CFG.advisorName)} is a highly capable digital twin of our own coordinator, trained by him on his own experience and on real consultations with clients.</p>
-    <p>The consultation takes about 30 minutes and is <b>tailored to you</b>: it works with your real numbers from this screening and builds a specific proposal for a care programme, with the price. That is also why there is a fee for it. It starts as soon as you have paid and stays valid for ${CFG.advisorHours} hours, so being short of time now is not a problem: you can come back to it and go through it again.</p>
+    <p>The consultation takes about 30 minutes and is <b>tailored to you</b>: it works with your real numbers from this e-screening and builds a specific proposal for a care programme, with the price. That is also why there is a fee for it. It starts as soon as you have paid and stays valid for ${CFG.advisorHours} hours, so being short of time now is not a problem: you can come back to it and go through it again.</p>
     <p>It is a <b>full replacement</b> for the live coordinator. You cover the same ground at the same level and you can ask anything you would ask in person. It is prepared for almost everything.</p>
     <p>The only difference is that you do not wait for a free slot. Whether the therapy is suitable is still always the doctor’s decision.</p>
     <p><b>The consultation does not end with talking.</b> What follows is the same as after a consultation with a live coordinator. It books you in for the <b>medical examination</b> and we send you a <b>lab request form for your blood draw</b>. You also receive client documentation from him, put together from what the two of you agree during the consultation.</p>
@@ -771,7 +771,7 @@ const T = {
   ],
   advisorNeedScreening: [
     () => `<p class="fine">Konzultace navazuje na vyplněný e-screening: ${esc(CFG.advisorName)} mluví o Vašich konkrétních číslech. Vyplňte ho prosím nejdřív, nebo si vyberte konzultanta.</p>`,
-    () => `<p class="fine">The consultation builds on a completed e-screening: ${esc(CFG.advisorName)} talks about your own numbers. Please complete the screening first, or choose a live coordinator instead.</p>`
+    () => `<p class="fine">The consultation builds on a completed e-screening: ${esc(CFG.advisorName)} talks about your own numbers. Please complete the e-screening first, or choose a live coordinator instead.</p>`
   ],
   advisorSoonNote: [
     () => `<b>${esc(CFG.advisorName)} se ještě dolaďuje</b>, objednat si ho zatím nejde,
@@ -1561,10 +1561,10 @@ const MANAGE_ERRORS = {
   rc_dob: ['Rodné číslo neodpovídá datu narození.',
     'The personal identification number does not match the date of birth.'],
   bad_address: ['Zkontrolujte prosím adresu a PSČ.', 'Please check your address and postcode.'],
-  bad_height: ['Chybí nám výška ze screeningu. Zavolejte prosím na +420 775 481 700.',
-    'We are missing your height from the screening. Please call us on +420 775 481 700.'],
-  bad_weight: ['Chybí nám váha ze screeningu. Zavolejte prosím na +420 775 481 700.',
-    'We are missing your weight from the screening. Please call us on +420 775 481 700.'],
+  bad_height: ['Chybí nám výška z e-screeningu. Zavolejte prosím na +420 775 481 700.',
+    'We are missing your height from the e-screening. Please call us on +420 775 481 700.'],
+  bad_weight: ['Chybí nám váha z e-screeningu. Zavolejte prosím na +420 775 481 700.',
+    'We are missing your weight from the e-screening. Please call us on +420 775 481 700.'],
   bad_birthdate: ['Zkontrolujte prosím datum narození.', 'Please check your date of birth.'],
   bad_name: ['Vyplňte jméno i příjmení.', 'Please fill in both your first name and your surname.'],
   no_consent: ['Bez souhlasu údaje laboratoři předat nemůžeme.',
@@ -1959,7 +1959,7 @@ const BOOK_ERRORS = {
   rate_limited: ['Příliš mnoho pokusů. Zkuste to prosím za chvíli.',
     'Too many attempts. Please try again in a moment.'],
   need_screening: ['Konzultace s Marcelem AI navazuje na vyplněný e-screening. Vyplňte ho prosím nejdřív, nebo si vyberte konzultanta.',
-    'A consultation with Marcel AI builds on a completed e-screening. Please complete the screening first, or choose a live coordinator.'],
+    'A consultation with Marcel AI builds on a completed e-screening. Please complete the e-screening first, or choose a live coordinator.'],
   contra_block: ['Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme. Zavolejte nám prosím na +420 775 481 700, Vaše možnosti rádi probereme.',
     'Based on your questionnaire we cannot offer you the therapy. Please call us on +420 775 481 700 and we will gladly go through your options.'],
   advisor_contra: ['Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme, a konzultaci bychom Vám tedy prodávali zbytečně. Zavolejte nám prosím na +420 775 481 700.',
