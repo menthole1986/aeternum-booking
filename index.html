@@ -1257,11 +1257,11 @@ function panelHTML() {
       <button type="button" data-btype="osobne" aria-pressed="${B.type === 'osobne'}"><b>${tr('optCoordPrague')}</b><i>${money(CFG.price)}</i></button>
     </div>
     ${B.type === 'advisor' ? advisorHTML() : B.type ? koordinatorHTML() + slotsHTML() : ''}
-    <div class="skip">
+    ${podHranici() ? '' : `<div class="skip">
       <p class="skip-head">${tr('skipHead')}</p>
       <button type="button" class="btn lime sm" data-act="rovnouklekari">${tr('skipBtn')}</button>
       <p class="fine">${tr('skipFine')}</p>
-    </div>`;
+    </div>`}`;
 }
 
 /* Cenu ukazujeme velkým písmem až po volbě — dokud si klient nevybere, stojí
