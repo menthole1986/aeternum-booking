@@ -599,16 +599,18 @@ const T = {
     () => 'The consultation with a care coordinator takes ' + CFG.duration + ' minutes and is held online or ' +
       'in person in Prague. The booking becomes valid once the fee has been paid.'
   ],
+  /* Odpočet z první platby za program skončil 30. 11. 2026. Vstupní konzultace
+     se neodečítá od ničeho, ani ta s Marcelem AI. Zadání Marcela: program je
+     nově levnější už sám o sobě a čas konzultanta něco stojí. */
   heroFinePlain: [
-    () => tr('heroFineCommon') + ' Částku Vám odečteme z první platby za program.',
-    () => tr('heroFineCommon') + ' We deduct the amount from your first payment for the programme.'
+    () => tr('heroFineCommon'),
+    () => tr('heroFineCommon')
   ],
   heroFineAdvisor: [
     () => 'S AI konzultantem si můžete povídat hned po zaplacení ' + money(CFG.advisorPrice) + ' a odkaz platí ' +
-      CFG.advisorHours + ' hodin. ' + tr('heroFineCommon') + ' Obě částky Vám odečteme z první platby za program.',
+      CFG.advisorHours + ' hodin. ' + tr('heroFineCommon'),
     () => 'You can start talking to the AI consultant as soon as you have paid ' + money(CFG.advisorPrice) +
-      ', and the link stays valid for ' + CFG.advisorHours + ' hours. ' + tr('heroFineCommon') +
-      ' We deduct both amounts from your first payment for the programme.'
+      ', and the link stays valid for ' + CFG.advisorHours + ' hours. ' + tr('heroFineCommon')
   ],
   heroStep2Eyebrow: ['Co Vás čeká pak', 'What comes next'],
   heroStep2Notice: [
@@ -677,8 +679,8 @@ const T = {
     e => 'We are sending the link to <b style="color:var(--ink)">' + esc(e) + '</b>.'
   ],
   advPaidFine: [
-    e => 'Odkaz i doklad o platbě máme poslané na ' + esc(e) + '. Částku Vám odečteme z první platby za program.',
-    e => 'We have sent the link and the receipt to ' + esc(e) + '. We deduct the amount from your first payment for the programme.'
+    e => 'Odkaz i doklad o platbě máme poslané na ' + esc(e) + '.',
+    e => 'We have sent the link and the receipt to ' + esc(e) + '.'
   ],
 
   /* ── zaplacený termín ── */
@@ -733,8 +735,7 @@ const T = {
   examPriceNote: ['Zahrnuje odběr krve v Synlabu i lékařské vyšetření. Osvobozeno od DPH.',
     'Covers the blood draw at Synlab and the medical examination. Exempt from VAT.'],
   advisorNow: ['hned teď', 'right away'],
-  deductNote: ['Částku Vám odečteme z první platby za program.',
-    'We deduct the amount from your first payment for the programme.'],
+  deductNote: ['Rezervace platí po uhrazení.', 'The booking is valid once it is paid.'],
 
   /* ── konzultace s koordinátorem ── */
   coordBlock: [
