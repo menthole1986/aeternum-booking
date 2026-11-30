@@ -1239,11 +1239,17 @@ function panelHTML() {
       ${!S.odkonzultace ? '' : `<p class="fine" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">${tr('backToConsultAsk')}<button type="button" class="linkbtn" data-act="radejikonzultace">${tr('backToConsultLink')}</button></p>`}`;
   }
 
+  /* Pod BMI 25 nenabízíme Marcela AI, jen konzultaci s konzultantem: takového
+     klienta je potřeba posoudit individuálně a to je rozhovor s člověkem.
+     Míry sem chodí ze screeningu přes lookup. Když je neznáme, nabídka zůstane
+     celá — je to zámek na líné cestě, stejně jako kontrola kontraindikace.
+     Zrcadlí podHranici() v aeternum-screening/index.html. */
+  const ai = (CFG.advisorEnabled || CFG.advisorSoon) && !podHranici();
   return `<h3 class="grad" style="margin-top:0">${tr('consultPanelTitle')}</h3>
     ${priceHTML(B.type)}
     ${!B.type ? `<p class="fine" style="margin-bottom:clamp(12px,calc(1*var(--u)),calc(18px*var(--k)))">${tr('consultPickForm')}</p>` : ''}
-    <div class="seg3${(CFG.advisorEnabled || CFG.advisorSoon) ? '' : ' dva'}" role="group" aria-label="${tr('ariaConsultForm')}">
-      ${(CFG.advisorEnabled || CFG.advisorSoon) ? `<button type="button" data-btype="advisor"
+    <div class="seg3${ai ? '' : ' dva'}" role="group" aria-label="${tr('ariaConsultForm')}">
+      ${ai ? `<button type="button" data-btype="advisor"
         aria-pressed="${B.type === 'advisor'}"${CFG.advisorEnabled ? '' : ` title="${tr('advisorSoonTitleAttr')}"`}>
         <b>${esc(CFG.advisorName)}</b><i>${money(CFG.advisorPrice)}</i>
         ${CFG.advisorEnabled ? '' : `<span class="soon">${tr('soonBadge')}</span>`}</button>` : ''}
@@ -2140,6 +2146,14 @@ async function api(action, data, timeoutMs = 30000) {
     if (!j.ok) { const e = new Error(j.error || 'api'); e.code = j.error; throw e; }
     return j;
   } finally { clearTimeout(t); }
+}
+
+/* Je klient pod hranicí BMI 25? Míry známe ze screeningu; bez nich vrací
+   false, protože hádat se nemá. */
+function podHranici() {
+  const h = Number(S.a.height) || 0, w = Number(S.a.weight) || 0;
+  if (!(h > 50 && w > 20)) return false;
+  return (w / Math.pow(h / 100, 2)) < 25;
 }
 
 /* Údaje ze screeningu, když přijde odkaz z e-mailu (?id=…). */
