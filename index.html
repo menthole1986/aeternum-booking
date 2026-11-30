@@ -1120,6 +1120,10 @@ const T = {
   errConsent: ['Pro rezervaci je potřeba souhlas.', 'Your consent is needed for the booking.'],
   errStartNow: ['Zaškrtněte prosím i druhý souhlas, bez něj rezervaci založit nemůžeme.',
     'Please tick the second consent as well; without it we cannot create the booking.'],
+  /* Podmíněná stopka ze screeningu. Podrobnosti klient dostal ve výsledcích
+     i v e-mailu, tady jde o to, aby mu to nedošlo až po zaplacení. */
+  condWarn: ['<b>Rozhodne lékař.</b> V e-screeningu jste uvedl(a) něco, u čeho lékař terapii poměrně často nedoporučí. Objednat se můžete, rozhodnutí je na Vás, ale počítejte s tím, že odpověď může být ne.',
+    '<b>The doctor decides.</b> In the e-screening you gave something the doctor fairly often advises against. You can go ahead and book, the decision is yours, but be prepared for the answer to be no.'],
   errTerms: ['Prosím zaškrtněte souhlas s obchodními podmínkami.',
     'Please tick your agreement to the terms and conditions.'],
   btnPreparingPay: ['Připravuji platbu…', 'Preparing the payment…'],
@@ -1151,7 +1155,7 @@ const newSid = () => (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : 
 const urlKind = () => (URLP.get('kind') === 'exam' || URLP.get('druh') === 'vysetreni') ? 'exam' : 'consult';
 const isExam = () => S.kind === 'exam';
 const kindPrice = () => isExam() ? CFG.examPrice : CFG.price;
-const blank = () => ({ sid: newSid(), kind: urlKind(), lang: LANG, screeningId: URLP.get('id') || '', a: {}, booking: { type: null, slot: null, day: null }, manage: null });
+const blank = () => ({ sid: newSid(), kind: urlKind(), lang: LANG, screeningId: URLP.get('id') || '', conditional: '', a: {}, booking: { type: null, slot: null, day: null }, manage: null });
 let S = blank();
 function save() { try { sessionStorage.setItem(CFG.storageKey, JSON.stringify(S)); } catch (e) {} }
 function load() { try { const raw = sessionStorage.getItem(CFG.storageKey); if (raw) S = Object.assign(blank(), JSON.parse(raw)); } catch (e) {} }
@@ -1363,6 +1367,7 @@ function formHTML() {
            ptají. Marcelovo zadání 26. 11. 2026. */
         : isExam() ? tr('consentNowExam')
         : tr('consentNowConsult')}</span></label>
+    ${S.conditional ? `<p class="fine" style="margin:0 0 14px;padding:12px 14px;border:1px solid #F0D3A0;background:#FDF6EA;border-radius:12px;text-align:left">${tr('condWarn')}</p>` : ''}
     <label class="cbox"><input type="checkbox" id="c-terms" data-consent="termsConsent" ${S.a.termsConsent ? 'checked' : ''}><span class="box">${icon('i-check')}</span>
       <span>${tr('consentTerms')}</span></label>
     <button type="button" class="btn pri" id="bookBtn"${ai || slot ? '' : ' disabled'}>${ai ? tr('bookBtnAdvisor') : tr('bookBtnSlot')}</button>
@@ -2136,6 +2141,7 @@ async function prefill() {
        když je známe, nezobrazí na ně políčka a klient je nevyplňuje podruhé. */
     if (Number(j.height) > 0 && !S.a.height) S.a.height = Number(j.height);
     if (Number(j.weight) > 0 && !S.a.weight) S.a.weight = Number(j.weight);
+    S.conditional = String(j.conditional || '').trim();
     rerender();
   } catch (e) { /* odkaz může být starý, formulář se vyplní ručně */ }
 }
