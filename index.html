@@ -1299,7 +1299,7 @@ function panelHTML() {
 }
 
 /* Cenu ukazujeme velkým písmem až po volbě — dokud si klient nevybere, stojí
-   konzultace 121 nebo 570 a jedno číslo by lhalo. Do té doby ji nese tlačítko. */
+   konzultace 127 nebo 570 a jedno číslo by lhalo. Do té doby ji nese tlačítko. */
 function priceHTML(type) {
   if (!type) return '';
   if (isExam()) return `<div class="price"><b>${money(CFG.examPrice)}</b><span class="small-caps">${tr('unitMinutes', CFG.examDuration)}</span></div>
