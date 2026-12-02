@@ -84,10 +84,11 @@ main > .screen{width:100%;animation:rise .4s ease both}
 .err:empty{display:none}
 
 .panel{background:rgba(21,21,25,.9);border:1px solid rgba(255,255,255,.12);border-radius:clamp(24px,calc(1.9*var(--u)),calc(36px*var(--k)));padding:clamp(24px,calc(2.9*var(--u)),calc(56px*var(--k)))}
-/* Krok zpátky z vyšetření na konzultaci. Kolečko v levém dolním rohu panelu,
-   stejné jako ve screeningu, kde ho klient zná z každé otázky. Je v toku
-   stránky, ne přišpendlené k oknu, takže na mobilu nepřepadne přes text. */
-.backrow{display:flex;margin-top:clamp(22px,calc(1.9*var(--u)),calc(34px*var(--k)))}
+/* Krok zpátky z vyšetření na konzultaci. Kolečko stejné jako ve screeningu,
+   kde ho klient zná z každé otázky, ale stojí pod kartou, ne v ní: uvnitř
+   panelu zabíralo prázdný roh. Je v toku stránky, ne přišpendlené k oknu. */
+.backrow:empty{display:none}
+.backrow{display:flex;margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))}
 .round{width:clamp(54px,calc(3.45*var(--u)),calc(66px*var(--k)));height:clamp(54px,calc(3.45*var(--u)),calc(66px*var(--k)));
   border-radius:50%;border:1.5px solid rgba(255,255,255,.28);background:transparent;
   display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0;transition:border-color .15s,background .15s}
@@ -483,7 +484,10 @@ html,body{background:var(--ground);color:var(--ink)}
       <p class="fine" id="heroFine" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))"></p>
       <div id="heroStep2"><span class="eyebrow" style="margin-top:clamp(38px,calc(3.2*var(--u)),calc(58px*var(--k)))">Co Vás čeká pak</span><p class="notice" style="margin-top:clamp(10px,calc(0.8*var(--u)),calc(14px*var(--k)))"><span>⚠️</span><span>Pro posouzení vhodnosti terapie je nutné vstupní vyšetření krve, jehož výsledky bude mít lékař k dispozici, až se s Vámi setká osobně nebo online. Cena za odběr i vyšetření je <span id="heroExamPrice">3 970</span> Kč. Když si vezmete vstupní konzultaci, hradí se tato částka až po ní. Když ji přeskočíte, platí se rovnou při objednání k lékaři.</span></p><p class="reassure" style="margin-top:12px"><b>Ze vstupního screeningu nemusíte mít žádné obavy.</b> Ověřujeme jím, že je pro Vás terapie bezpečná a v jaké dávce začít.</p></div>
     </div>
-    <div class="panel" id="panel"></div>
+    <div class="pcol">
+      <div class="panel" id="panel"></div>
+      <div class="backrow" id="panelBack"></div>
+    </div>
   </div></div></main>
   <div class="disclaimer">Aeternum Clinic, My Design Creatives s.r.o., IČO 07162235, Chlumčanského 497/5, 180 00 Praha 8<br>info@aeternumclinic.cz, +420 775 481 700<br><a href="https://www.aeternumclinic.cz" target="_blank" rel="noopener" style="color:var(--dim)">aeternumclinic.cz</a><br><a id="gdprLink" href="https://www.aeternumclinic.cz/terms-conditions" target="_blank" rel="noopener" style="color:var(--dim)">Zásady zpracování osobních údajů</a></div>
 </div>
@@ -1264,8 +1268,7 @@ function panelHTML() {
         <button type="button" data-btype="osobne" aria-pressed="${B.type === 'osobne'}">${tr('optInPerson')}</button>
       </div>
       ${B.type ? slotsHTML() : `<p class="fine" style="margin-top:16px">${tr('examPickForm')}</p>`}
-      ${!S.odkonzultace ? '' : `<p class="fine" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">${tr('backToConsultAsk')}<button type="button" class="linkbtn" data-act="radejikonzultace">${tr('backToConsultLink')}</button></p>`}
-      <div class="backrow"><button type="button" class="round" data-act="radejikonzultace" aria-label="${esc(tr('backStepAria'))}" title="${esc(tr('backStepAria'))}">${icon('i-back')}</button></div>`;
+      ${!S.odkonzultace ? '' : `<p class="fine" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">${tr('backToConsultAsk')}<button type="button" class="linkbtn" data-act="radejikonzultace">${tr('backToConsultLink')}</button></p>`}`;
   }
 
   /* Pod BMI 25 nenabízíme Marcela AI, jen konzultaci s konzultantem: takového
@@ -1555,6 +1558,17 @@ function paymentHTML() {
 }
 
 
+/* Kolečko zpátky z vyšetření na konzultaci. Žije pod kartou, ne v ní: uvnitř
+   panelu stálo v prázdném rohu a vypadalo jako zapomenuté tlačítko. Marcel
+   2. 12. 2026. Na dotazníku přes celou šířku nemá smysl, tam už klient platí. */
+function backStep() {
+  const box = document.getElementById('panelBack');
+  if (!box) return;
+  const ukazat = isExam() && !S.manage && !S.booking.hold && !S.booking.paid;
+  box.innerHTML = !ukazat ? '' :
+    `<button type="button" class="round" data-act="radejikonzultace" aria-label="${esc(tr('backStepAria'))}" title="${esc(tr('backStepAria'))}">${icon('i-back')}</button>`;
+}
+
 /* Dotazník zabere celou šířku — vedle něj už nemá co stát. */
 function wideMode() {
   const split = document.querySelector('.split');
@@ -1563,6 +1577,7 @@ function wideMode() {
 }
 function rerender() {
   $('#panel').innerHTML = panelHTML();
+  backStep();
   wideMode();
   save();
   if (S.booking.hold && !S.booking.paid) { showQr(); startPolling(); }
