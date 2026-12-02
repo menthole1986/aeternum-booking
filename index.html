@@ -84,7 +84,15 @@ main > .screen{width:100%;animation:rise .4s ease both}
 .err:empty{display:none}
 
 .panel{background:rgba(21,21,25,.9);border:1px solid rgba(255,255,255,.12);border-radius:clamp(24px,calc(1.9*var(--u)),calc(36px*var(--k)));padding:clamp(24px,calc(2.9*var(--u)),calc(56px*var(--k)))}
-.panel .backstep{display:block;margin:0 0 2px;padding-top:0}
+/* Krok zpátky z vyšetření na konzultaci. Kolečko v levém dolním rohu panelu,
+   stejné jako ve screeningu, kde ho klient zná z každé otázky. Je v toku
+   stránky, ne přišpendlené k oknu, takže na mobilu nepřepadne přes text. */
+.backrow{display:flex;margin-top:clamp(22px,calc(1.9*var(--u)),calc(34px*var(--k)))}
+.round{width:clamp(54px,calc(3.45*var(--u)),calc(66px*var(--k)));height:clamp(54px,calc(3.45*var(--u)),calc(66px*var(--k)));
+  border-radius:50%;border:1.5px solid rgba(255,255,255,.28);background:transparent;
+  display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none;padding:0;transition:border-color .15s,background .15s}
+.round:hover{border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.06)}
+.round svg{width:calc(24px*var(--k));height:calc(24px*var(--k));stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .panel h3{margin:14px 0 0;font-size:clamp(26px,calc(2.3*var(--u)),calc(44px*var(--k)));font-weight:700;line-height:1.15}
 .panel .btn.pri{width:100%}
 .price{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 22px;margin-top:clamp(14px,calc(1.15*var(--u)),calc(22px*var(--k)))}
@@ -408,6 +416,10 @@ html,body{background:var(--ground);color:var(--ink)}
 .drug,.var,.varinfo,.lv,.tile,.qbox{background:var(--karta);border-color:var(--karta-line)}
 .var:hover{border-color:rgba(20,20,20,.4)}
 .panel{background:rgba(255,255,255,.82);border-color:var(--karta-line);box-shadow:0 24px 60px rgba(20,20,20,.07)}
+.round{border-color:rgba(20,20,20,.3);background:rgba(255,255,255,.55)}
+.round:hover{border-color:rgba(20,20,20,.6);background:rgba(255,255,255,.85)}
+.round svg{stroke:rgba(20,20,20,.75)}
+.round:hover svg{stroke:#141414}
 .qbox::placeholder{color:rgba(20,20,20,.38)}
 .chip:hover{border-color:rgba(20,20,20,.5)}
 .body-wide{color:var(--muted)}
@@ -441,6 +453,7 @@ html,body{background:var(--ground);color:var(--ink)}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="logoMark" viewBox="0 0 120 120"><circle cx="45" cy="70" r="37"/><circle cx="70" cy="47" r="40"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
 </defs></svg>
 
 <div class="bg"><div class="glow" style="right:-12vw;top:-24vh;width:62vw;height:100vh;background:radial-gradient(closest-side,rgba(36,131,197,.3),rgba(122,62,158,.2) 60%,rgba(25,25,27,0))"></div></div>
@@ -715,10 +728,10 @@ const T = {
   examPickForm: ['Vyberte formu vyšetření a ukážu Vám volné termíny.',
     'Choose the format of the examination and I will show you the available slots.'],
   /* Krok zpátky z vyšetření na konzultaci. Dole v panelu visí od 26. 11. 2026
-     věta pro toho, kdo si konzultaci sám přeskočil; tohle je totéž nahoře
-     a pro každého, protože formulář je dlouhý a kdo si to rozmyslí, hledá
-     cestu zpátky tam, kde se dívá. Marcel 2. 12. 2026. */
-  backStepBtn: ['‹ Zpět na vstupní konzultaci', '‹ Back to the initial consultation'],
+     věta pro toho, kdo si konzultaci sám přeskočil; kolečko pod ní je pro
+     každého, protože formulář je dlouhý a kdo si to rozmyslí, hledá cestu
+     zpátky. Popisek nese jen čtečka a bublina. Marcel 2. 12. 2026. */
+  backStepAria: ['Zpět na vstupní konzultaci', 'Back to the initial consultation'],
   backToConsultAsk: ['Raději si to nejdřív projdeme? ', 'Would you rather go through it with us first? '],
   backToConsultLink: ['Zpět na vstupní konzultaci ›', 'Back to the initial consultation ›'],
   consultPanelTitle: ['Vstupní konzultace', 'Initial consultation'],
@@ -1240,15 +1253,15 @@ function panelHTML() {
   /* U vyšetření se nevybírá mezi AI a člověkem — vyšetřuje lékař. Volí se
      jen forma, a to obě: lékař má v obou případech stejné podklady. */
   if (isExam()) {
-    return `<button type="button" class="linkbtn backstep" data-act="radejikonzultace">${tr('backStepBtn')}</button>
-      <h3 class="grad" style="margin-top:6px">${tr('examPanelTitle')}</h3>
+    return `<h3 class="grad" style="margin-top:0">${tr('examPanelTitle')}</h3>
       ${priceHTML(B.type)}
       <div class="seg2" role="group" aria-label="${tr('ariaExamForm')}">
         <button type="button" data-btype="online" aria-pressed="${B.type === 'online'}">${tr('optOnline')}</button>
         <button type="button" data-btype="osobne" aria-pressed="${B.type === 'osobne'}">${tr('optInPerson')}</button>
       </div>
       ${B.type ? slotsHTML() : `<p class="fine" style="margin-top:16px">${tr('examPickForm')}</p>`}
-      ${!S.odkonzultace ? '' : `<p class="fine" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">${tr('backToConsultAsk')}<button type="button" class="linkbtn" data-act="radejikonzultace">${tr('backToConsultLink')}</button></p>`}`;
+      ${!S.odkonzultace ? '' : `<p class="fine" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">${tr('backToConsultAsk')}<button type="button" class="linkbtn" data-act="radejikonzultace">${tr('backToConsultLink')}</button></p>`}
+      <div class="backrow"><button type="button" class="round" data-act="radejikonzultace" aria-label="${esc(tr('backStepAria'))}" title="${esc(tr('backStepAria'))}">${icon('i-back')}</button></div>`;
   }
 
   /* Pod BMI 25 nenabízíme Marcela AI, jen konzultaci s konzultantem: takového
