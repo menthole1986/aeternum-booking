@@ -84,6 +84,7 @@ main > .screen{width:100%;animation:rise .4s ease both}
 .err:empty{display:none}
 
 .panel{background:rgba(21,21,25,.9);border:1px solid rgba(255,255,255,.12);border-radius:clamp(24px,calc(1.9*var(--u)),calc(36px*var(--k)));padding:clamp(24px,calc(2.9*var(--u)),calc(56px*var(--k)))}
+.panel .backstep{display:block;margin:0 0 2px;padding-top:0}
 .panel h3{margin:14px 0 0;font-size:clamp(26px,calc(2.3*var(--u)),calc(44px*var(--k)));font-weight:700;line-height:1.15}
 .panel .btn.pri{width:100%}
 .price{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 22px;margin-top:clamp(14px,calc(1.15*var(--u)),calc(22px*var(--k)))}
@@ -707,12 +708,17 @@ const T = {
   manageLinkBtn: ['Přesunout nebo zrušit termín', 'Reschedule or cancel the slot'],
 
   /* ── výběr formy a druhu ── */
-  examPanelTitle: ['Lékařské vyšetření', 'Medical examination'],
+  examPanelTitle: ['Posouzení terapie', 'Therapy assessment'],
   ariaExamForm: ['Forma vyšetření', 'Format of the examination'],
   optOnline: ['Online', 'Online'],
   optInPerson: ['Osobně v Praze', 'In person in Prague'],
   examPickForm: ['Vyberte formu vyšetření a ukážu Vám volné termíny.',
     'Choose the format of the examination and I will show you the available slots.'],
+  /* Krok zpátky z vyšetření na konzultaci. Dole v panelu visí od 26. 11. 2026
+     věta pro toho, kdo si konzultaci sám přeskočil; tohle je totéž nahoře
+     a pro každého, protože formulář je dlouhý a kdo si to rozmyslí, hledá
+     cestu zpátky tam, kde se dívá. Marcel 2. 12. 2026. */
+  backStepBtn: ['‹ Zpět na vstupní konzultaci', '‹ Back to the initial consultation'],
   backToConsultAsk: ['Raději si to nejdřív projdeme? ', 'Would you rather go through it with us first? '],
   backToConsultLink: ['Zpět na vstupní konzultaci ›', 'Back to the initial consultation ›'],
   consultPanelTitle: ['Vstupní konzultace', 'Initial consultation'],
@@ -1234,7 +1240,8 @@ function panelHTML() {
   /* U vyšetření se nevybírá mezi AI a člověkem — vyšetřuje lékař. Volí se
      jen forma, a to obě: lékař má v obou případech stejné podklady. */
   if (isExam()) {
-    return `<h3 class="grad" style="margin-top:0">${tr('examPanelTitle')}</h3>
+    return `<button type="button" class="linkbtn backstep" data-act="radejikonzultace">${tr('backStepBtn')}</button>
+      <h3 class="grad" style="margin-top:6px">${tr('examPanelTitle')}</h3>
       ${priceHTML(B.type)}
       <div class="seg2" role="group" aria-label="${tr('ariaExamForm')}">
         <button type="button" data-btype="online" aria-pressed="${B.type === 'online'}">${tr('optOnline')}</button>
