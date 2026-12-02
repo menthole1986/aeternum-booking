@@ -63,7 +63,9 @@ main > .screen{width:100%;animation:rise .4s ease both}
 .lead{font-size:clamp(15px,calc(1.15*var(--u)),calc(22px*var(--k)));font-weight:500;letter-spacing:.04em;line-height:1.62;color:var(--muted);max-width:30em}
 .small-caps{font-size:clamp(11px,calc(.8*var(--u)),calc(15px*var(--k)));letter-spacing:.3em;font-weight:600;color:var(--dim);text-transform:uppercase}
 .bul{display:flex;flex-direction:column;gap:12px;margin-top:clamp(18px,calc(1.45*var(--u)),calc(28px*var(--k)))}
-.bul div{display:flex;gap:16px;align-items:baseline;font-size:clamp(14px,calc(1.05*var(--u)),calc(20px*var(--k)));color:var(--muted);line-height:1.45}
+/* Odrážky drží zleva vždycky, i uvnitř sekce centrované na telefonu: zalomený
+   řádek by měl druhý řádek na středu a vypadal by jako omyl. Marcel 2. 12. 2026. */
+.bul div{display:flex;gap:16px;align-items:baseline;text-align:left;font-size:clamp(14px,calc(1.05*var(--u)),calc(20px*var(--k)));color:var(--muted);line-height:1.45}
 .bul div::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--grad);flex:none;transform:translateY(-3px)}
 .split{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1fr);gap:clamp(36px,calc(6.5*var(--u)),calc(130px*var(--k)));align-items:start}
 .split > *{min-width:0}
