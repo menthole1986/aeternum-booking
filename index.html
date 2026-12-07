@@ -670,13 +670,13 @@ const T = {
   ],
   heroFineExam: [
     'Cena zahrnuje odběr krve v Synlabu i lékařské vyšetření. Vyšetření trvá 40 minut a může proběhnout online nebo osobně v Praze. '
-      + 'Žádanku na odběr Vám pošleme hned po úhradě. Na odběr si musíte osobně zajít na odběrové místo a výsledky bývají obvykle do 48 hodin, '
+      + 'Žádanku na odběr Vám pošleme e-mailem, nejpozději do 24 hodin od úhrady. Na odběr si musíte osobně zajít na odběrové místo a výsledky bývají obvykle do 48 hodin, '
       + 'takže doporučujeme jít alespoň 3–4 dny před vyšetřením; v Praze a okolí stačí 1–2 dny. Když to nestíháte, zvolte radši pozdější termín vyšetření. '
       + 'Vřele doporučujeme zajistit si k němu i analýzu složení těla, měření na InBody nebo podobném přístroji. '
       + 'Povinná není, ale pomůže nám Váš případ posoudit výrazně přesněji: uvidíme poměr svalů a tuku, ne jen číslo na váze. '
       + 'Dělají ji například fitness centra nebo i některé polikliniky; sami ji zatím provádíme jenom osobně v ordinaci.',
     'The price covers both the blood draw at Synlab and the medical examination. The examination takes 40 minutes and can be held online or in person in Prague. '
-      + 'We send you the lab request form as soon as your payment arrives. You go to a collection point in person for the blood draw and results usually come back within 48 hours, '
+      + 'We send you the lab request form by email, within 24 hours of your payment at the latest. You go to a collection point in person for the blood draw and results usually come back within 48 hours, '
       + 'so we recommend going at least 3 to 4 days before the examination; in Prague and the surrounding area 1 to 2 days is enough. If that is too tight, choose a later examination slot. '
       + 'We also warmly recommend arranging a body composition analysis, measured on an InBody or a similar device. '
       + 'It is not compulsory, but it lets us assess your case far more precisely: we see the ratio of muscle to fat, not just a number on the scales. '
@@ -838,6 +838,11 @@ const T = {
   pickTimeFirst: ['Vyberte si čas výše a pak rezervaci potvrďte.',
     'Choose a time above and then confirm your booking.'],
   lblName: ['Jméno a příjmení', 'First name and surname'],
+  /* Jméno z tohohle políčka jde na žádanku do laboratoře, na doklad i do
+     smlouvy. Bez háčků a čárek se neshoduje s průkazem a na recepci
+     laboratoře to dělá potíže. Zadání Marcela 7. 12. 2026. */
+  nameFine: ['Pište ho prosím s háčky a čárkami, přesně tak, jak ho máte v průkazu. Vystavuje se z něj žádanka do laboratoře i Vaše dokumenty.',
+    'Please write it exactly as it appears on your ID, accents included. It is used for the lab request form and for your documents.'],
   lblEmail: ['E-mail', 'Email'],
   lblPhone: ['Telefon', 'Phone'],
   lblStreet: ['Ulice a číslo popisné', 'Street and house number'],
@@ -932,7 +937,7 @@ const T = {
   ],
   nextupTitle: ['Co se stane po zaplacení', 'What happens after you pay'],
   nextupList: [
-    () => `<li>Obratem Vám e-mailem přijde <b>žádanka na odběr krve</b> a potvrzení termínu.</li>
+    () => `<li>Nejpozději <b>do 24 hodin</b> Vám e-mailem přijde <b>žádanka na odběr krve</b> a potvrzení termínu.</li>
         <li>Spolu s tím dostanete klientskou dokumentaci: <b>informovaný souhlas</b>
           a <b>návrh Smlouvy o zdravotní péči</b>. Podepisuje se v den lékařského vyšetření.</li>
         <li>S žádankou zajdete na odběrové místo Synlab, nejpozději dva dny před vyšetřením. Výsledky bývají do 48 hodin.</li>
@@ -1404,6 +1409,7 @@ function formHTML() {
     ${pick}
     <div class="ufrow">${uf('name', tr('lblName'), { autocomplete: 'name', placeholder: 'Jana Nováková' })}
       ${uf('email', tr('lblEmail'), { type: 'email', inputmode: 'email', autocomplete: 'email', placeholder: 'jana@email.cz' })}</div>
+    <p class="fine" style="margin:-6px 0 14px">${tr('nameFine')}</p>
     <div class="ufrow one">${uf('phone', tr('lblPhone'), { type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '+420 777 123 456' })}</div>
     <div class="ufrow one">${uf('street', tr('lblStreet'), { autocomplete: 'street-address', placeholder: 'Chlumčanského 497/5' })}</div>
     <div class="ufrow">${uf('city', tr('lblCity'), { autocomplete: 'address-level2', placeholder: 'Praha 8-Libeň' })}
@@ -1670,6 +1676,7 @@ function labFormHTML() {
     <p class="lead" style="margin-top:12px">${tr('intakeLead')}</p>
     <div class="bform" style="margin-top:18px">
       <div class="ufrow one">${uf('name', tr('lblNameId'), { autocomplete: 'name', placeholder: 'Jana Nováková' })}</div>
+      <p class="fine" style="margin:-6px 0 14px">${tr('nameFine')}</p>
       <div class="ufrow one">${uf('birthDate', tr('lblBirthDate'), { type: 'date' })}</div>
       <div class="ufrow one">${uf('birthNumber', tr('lblBirthNumber'), { inputmode: 'numeric', placeholder: tr('phBirthNumber') })}</div>
       <div class="ufrow one">${uf('insurance', tr('lblInsurance'), { placeholder: 'VZP / 111' })}</div>
