@@ -2037,7 +2037,14 @@ const BOOK_ERRORS = {
   advisor_contra: ['Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme, a konzultaci bychom Vám tedy prodávali zbytečně. Zavolejte nám prosím na +420 775 481 700.',
     'Based on your questionnaire we cannot offer you the therapy, so selling you a consultation would serve no purpose. Please call us on +420 775 481 700.'],
   advisor_off: ['Marcela AI právě dolaďujeme. Vyberte si prosím konzultanta, online nebo osobně v Praze.',
-    'Marcel AI is being fine-tuned right now. Please choose a live coordinator, online or in person in Prague.']
+    'Marcel AI is being fine-tuned right now. Please choose a live coordinator, online or in person in Prague.'],
+  /* Pod BMI 25 je konzultace s konzultantem povinná. Stránka zkratku ani
+     Marcela AI takovému klientovi nenabízí (podHranici()), ale když přijde
+     ze starého odkazu nebo s čerstvějším dotazníkem, odmítne ho server. */
+  consult_first: ['Vstupní konzultaci u Vás přeskočit nejde. Objednejte si prosím konzultaci s konzultantem, online nebo osobně v Praze; na vyšetření se objednáte po ní.',
+    'The initial consultation cannot be skipped in your case. Please book a consultation with a coordinator, online or in person in Prague; you can book the examination afterwards.'],
+  consult_human: ['U Vašeho BMI potřebujeme konzultaci se živým konzultantem, Marcel AI ji nezastoupí. Vyberte si prosím konzultanta, online nebo osobně v Praze.',
+    'With your BMI we need a consultation with a live coordinator; Marcel AI cannot stand in for it. Please choose a coordinator, online or in person in Prague.']
 };
 function bookError(x) {
   const pair = BOOK_ERRORS[x && x.code];
