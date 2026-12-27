@@ -2210,12 +2210,17 @@ async function api(action, data, timeoutMs = 30000) {
   } finally { clearTimeout(t); }
 }
 
-/* Je klient pod hranicí BMI 25? Míry známe ze screeningu; bez nich vrací
-   false, protože hádat se nemá. */
+/* Je klientovi povinná konzultace s živým konzultantem? Míry známe ze
+   screeningu; bez nich vrací false, protože hádat se nemá.
+
+   Marcel 27. 12. 2026: hranice spadla z 25 na 20. V pásmu 20 až 25 se chodí
+   rovnou k lékaři. Musí se shodovat s CONSULT_BMI ve skriptu a s BMI_KONZULTACE
+   v aeternum-screening. */
+const BMI_KONZULTACE = 20;
 function podHranici() {
   const h = Number(S.a.height) || 0, w = Number(S.a.weight) || 0;
   if (!(h > 50 && w > 20)) return false;
-  return (w / Math.pow(h / 100, 2)) < 25;
+  return (w / Math.pow(h / 100, 2)) < BMI_KONZULTACE;
 }
 
 /* Údaje ze screeningu, když přijde odkaz z e-mailu (?id=…). */
