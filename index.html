@@ -491,7 +491,7 @@ html,body{background:var(--ground);color:var(--ink)}
       <div class="backrow" id="panelBack"></div>
     </div>
   </div></div></main>
-  <div class="disclaimer">Aeternum Clinic, My Design Creatives s.r.o., IČO 07162235, Chlumčanského 497/5, 180 00 Praha 8<br>info@aeternumclinic.cz, +420 775 481 700<br><a href="https://www.aeternumclinic.cz" target="_blank" rel="noopener" style="color:var(--dim)">aeternumclinic.cz</a><br><a id="gdprLink" href="https://www.aeternumclinic.cz/terms-conditions" target="_blank" rel="noopener" style="color:var(--dim)">Zásady zpracování osobních údajů</a></div>
+  <div class="disclaimer">Aeternum Clinic, My Design Creatives s.r.o., IČO 07162235, Chlumčanského 497/5, 180 00 Praha 8<br>info@aeternumclinic.cz, +420 775 481 700<br><a href="https://www.aeternumclinic.cz" target="_blank" rel="noopener" style="color:var(--dim)">aeternumclinic.cz</a><br><a id="gdprLink" href="https://www.aeternumclinic.cz/gdpr" target="_blank" rel="noopener" style="color:var(--dim)">Zásady zpracování osobních údajů</a></div>
 </div>
 
 <script>
@@ -587,7 +587,11 @@ const CFG = {
   iban: 'CZ5020100000002801448429',
   phone: '+420775481700',
   email: 'info@aeternumclinic.cz',
-  gdprUrl: 'https://www.aeternumclinic.cz/terms-conditions',
+  /* Zásady zpracování osobních údajů. Dřív bydlely na /terms-conditions,
+     od prosince 2026 jsou na /gdpr a stará adresa vrací 404. Anglické
+     znění zatím nemá vlastní adresu: /en/gdpr sice existuje, ale je na ní
+     český text, proto u odkazů zůstává poznámka „(in Czech)“. */
+  gdprUrl: 'https://www.aeternumclinic.cz/gdpr',
   storageKey: 'aeternum-booking-v1',
   pollMs: 8000
 };
