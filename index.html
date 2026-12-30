@@ -2487,10 +2487,19 @@ const ORPHAN_EN_RE = /(^|[\s(„"'»–—])([aAI]) /g;
    v ruštině stojí samostatně a čtou se stejně špatně. */
 const ORPHAN_RU_RE = /(^|[\s(„"'»–—])((?:[вкосуаяиВКОСУАЯИ]|[Ии]з|[Нн]а|[Пп]о|[Зз]а|[Оо]т|[Дд]о|[Нн]е|[Нн]о|[Сс]о|[Вв]о|[Оо]б|[Дд]ля|[Пп]ри|[Нн]ад|[Пп]од|[Бб]ез|[Пп]ро|[Чч]ерез)) /g;
 function fixTextNode(n) {
-  const t = (isEn() ? n.data.replace(ORPHAN_EN_RE, '$1$2 ')
-    : isRu() ? n.data.replace(ORPHAN_RU_RE, '$1$2 ')
-    : n.data.replace(ORPHAN_RE, '$1$2 '))
-    .replace(/(\d) (?=\S)/g, '$1 ');
+  /* Náhrada si bere i mezeru za předložkou, takže když jdou dvě za sebou
+     („a u lékaře“, „и у врача“), na tu druhou už výraz nedosáhne: hledá až
+     za snědenou mezerou. Proto se opakuje, dokud se text mění. Screening to
+     takhle má odjakživa, rezervace a Marcel AI do 30. 12. 2026 ne, a druhá
+     předložka jim viset zůstávala. */
+  const RE = isEn() ? ORPHAN_EN_RE : isRu() ? ORPHAN_RU_RE : ORPHAN_RE;
+  let t = n.data;
+  for (let i = 0; i < 4; i++) {
+    const p = t;
+    t = t.replace(RE, '$1$2 ');
+    if (t === p) break;
+  }
+  t = t.replace(/(\d) (?=\S)/g, '$1 ');
   if (t !== n.data) n.data = t;
 }
 function fixOrphans(root) {
