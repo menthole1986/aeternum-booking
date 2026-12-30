@@ -482,7 +482,7 @@ html,body{background:var(--ground);color:var(--ink)}
       <span class="eyebrow" id="heroStep">V případě, že si nejste jisti</span>
       <h1 class="h-l" id="heroTitle">Vstupní<br><span class="light">konzultace</span></h1>
       <p class="lead" id="heroLead" hidden style="margin-top:clamp(16px,calc(1.4*var(--u)),calc(28px*var(--k)))"></p>
-      <div class="bul" id="heroBul"><div>Seznámení s terapií redukce hmotnosti</div><div>Zodpovězení nejčastějších dotazů</div><div>Měření InBody</div><div>Příprava podkladů a dokumentace pro lékařské vyšetření</div><div>Žádanka na odběr krve</div></div>
+      <div class="bul" id="heroBul"><div>Seznámení s terapií redukce hmotnosti</div><div>Zodpovězení nejčastějších dotazů</div><div>Měření InBody až při lékařském vyšetření, u online vyšetření si ho zajistíte sami</div><div>Příprava podkladů a dokumentace pro lékařské vyšetření</div><div>Žádanka na odběr krve</div></div>
       <p class="fine" id="heroFine" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))"></p>
       <div id="heroStep2"><span class="eyebrow" style="margin-top:clamp(38px,calc(3.2*var(--u)),calc(58px*var(--k)))">Co Vás čeká pak</span><p class="notice" style="margin-top:clamp(10px,calc(0.8*var(--u)),calc(14px*var(--k)))"><span>⚠️</span><span>Pro posouzení vhodnosti terapie je nutné vstupní vyšetření krve, jehož výsledky bude mít lékař k dispozici, až se s Vámi setká osobně nebo online. Cena za odběr i vyšetření je <span id="heroExamPrice">3 970</span> Kč. Když si vezmete vstupní konzultaci, hradí se tato částka až po ní. Když ji přeskočíte, platí se rovnou při objednání k lékaři.</span></p><p class="reassure" style="margin-top:12px"><b>Ze vstupního screeningu nemusíte mít žádné obavy.</b> Ověřujeme jím, že je pro Vás terapie bezpečná a v jaké dávce začít.</p></div>
     </div>
@@ -534,6 +534,14 @@ function tr(key, ...args) {
    spolu s `advisorEnabled` — natvrdo v HTML nabízela Marcela AI i ve chvíli,
    kdy ho volba pod ní vůbec neobsahovala. */
 function heroFineText() { return tr(CFG.advisorEnabled ? 'heroFineAdvisor' : 'heroFinePlain'); }
+
+/* Odrážky u konzultace. InBody se vkládá za dotazy, protože tam v seznamu
+   odjakživa stojí, ale jeho znění závisí na zvolené formě konzultace. */
+function heroBulConsultList() {
+  const b = tr('heroBulConsult').slice();
+  b.splice(2, 0, tr(S.booking.type === 'osobne' ? 'bulInbodyLive' : 'bulInbodyLater'));
+  return b;
+}
 
 const CFG = {
   apiUrl: 'https://script.google.com/macros/s/AKfycby5mSooRjSpT8CUoaQzhJLW60VzvJwva3e7nLnlLqDBG5FsKBdp70ykk9wO9fE5130p/exec',                                   // webová aplikace z aeternum_screening_apps_script.gs
@@ -619,13 +627,20 @@ const T = {
   heroTitleConsult: ['Vstupní<br><span class="light">konzultace</span>',
     'Initial<br><span class="light">consultation</span>'],
   heroBulConsult: [
-    ['Seznámení s terapií redukce hmotnosti', 'Zodpovězení nejčastějších dotazů', 'Měření InBody',
+    ['Seznámení s terapií redukce hmotnosti', 'Zodpovězení nejčastějších dotazů',
       'Příprava podkladů a dokumentace pro lékařské vyšetření', 'Žádanka na odběr krve'],
     ['An introduction to weight reduction therapy', 'Answers to the questions clients ask most often',
-      'InBody body composition measurement',
       'Preparation of your records and documents for the medical examination',
       'A lab request form for your blood draw']
   ],
+  /* InBody měříme tam, kde se s klientem potkáme osobně. U konzultace v Praze
+     je to rovnou na ní; u Marcela AI a u online konzultace až při lékařském
+     vyšetření, a když je online i to, zajistí si ho klient sám. Platí to jen
+     pro některé volby, tak odrážka stojí v tokenu a vybírá ji funkce, ne aby
+     slibovala měření všem. Zadání Marcela 30. 12. 2026. */
+  bulInbodyLive: ['Měření InBody', 'InBody body composition measurement'],
+  bulInbodyLater: ['Měření InBody až při lékařském vyšetření, u online vyšetření si ho zajistíte sami',
+    'InBody measurement at the medical examination; for an online examination you arrange it yourself'],
   heroFineCommon: [
     () => 'Konzultace s koordinátorem trvá ' + CFG.duration + ' minut, proběhne online nebo osobně v Praze ' +
       'a rezervace je platná po uhrazení poplatku.',
@@ -676,15 +691,15 @@ const T = {
     'Cena zahrnuje odběr krve v Synlabu i lékařské vyšetření. Vyšetření trvá 40 minut a může proběhnout online nebo osobně v Praze. '
       + 'Žádanku na odběr Vám pošleme e-mailem, nejpozději do 24 hodin od úhrady. Na odběr si musíte osobně zajít na odběrové místo a výsledky bývají obvykle do 48 hodin, '
       + 'takže doporučujeme jít alespoň 3–4 dny před vyšetřením; v Praze a okolí stačí 1–2 dny. Když to nestíháte, zvolte radši pozdější termín vyšetření. '
-      + 'Vřele doporučujeme zajistit si k němu i analýzu složení těla, měření na InBody nebo podobném přístroji. '
-      + 'Povinná není, ale pomůže nám Váš případ posoudit výrazně přesněji: uvidíme poměr svalů a tuku, ne jen číslo na váze. '
-      + 'Dělají ji například fitness centra nebo i některé polikliniky; sami ji zatím provádíme jenom osobně v ordinaci.',
+      + 'Když přijdete na vyšetření osobně do ordinace, změříme Vás na InBody sami. U online vyšetření si analýzu složení těla zajistěte prosím předem, '
+      + 'dělají ji například fitness centra nebo i některé polikliniky. '
+      + 'Povinná není, ale pomůže nám Váš případ posoudit výrazně přesněji: uvidíme poměr svalů a tuku, ne jen číslo na váze.',
     'The price covers both the blood draw at Synlab and the medical examination. The examination takes 40 minutes and can be held online or in person in Prague. '
       + 'We send you the lab request form by email, within 24 hours of your payment at the latest. You go to a collection point in person for the blood draw and results usually come back within 48 hours, '
       + 'so we recommend going at least 3 to 4 days before the examination; in Prague and the surrounding area 1 to 2 days is enough. If that is too tight, choose a later examination slot. '
-      + 'We also warmly recommend arranging a body composition analysis, measured on an InBody or a similar device. '
-      + 'It is not compulsory, but it lets us assess your case far more precisely: we see the ratio of muscle to fat, not just a number on the scales. '
-      + 'Fitness centres and some medical centres offer it; we only do it ourselves in person at the clinic.'
+      + 'If you come to the examination in person at the clinic, we measure you on our InBody ourselves. For an online examination, please arrange a body composition analysis beforehand; '
+      + 'fitness centres and some medical centres offer it. '
+      + 'It is not compulsory, but it lets us assess your case far more precisely: we see the ratio of muscle to fat, not just a number on the scales.'
   ],
 
   /* ── ověřování platby ── */
@@ -1620,6 +1635,9 @@ function wideMode() {
 }
 function rerender() {
   $('#panel').innerHTML = panelHTML();
+  /* Levý sloupec dřív zůstával, jak byl. Odrážka o InBody se ale mění podle
+     zvolené formy konzultace, tak se musí překreslit spolu s panelem. */
+  applyKind();
   backStep();
   wideMode();
   save();
@@ -2339,7 +2357,7 @@ function applyKind() {
   set('heroStep', tr(vys ? 'heroStepExam' : 'heroStepConsult'));
   set('heroTitle', tr(vys ? 'heroTitleExam' : 'heroTitleConsult'));
   set('heroLead', vys ? tr('heroLeadExam') : '', vys);
-  set('heroBul', tr(vys ? 'heroBulExam' : 'heroBulConsult').map(b => `<div>${esc(b)}</div>`).join(''));
+  set('heroBul', (vys ? tr('heroBulExam') : heroBulConsultList()).map(b => `<div>${esc(b)}</div>`).join(''));
   set('heroFine', vys ? tr('heroFineExam') : heroFineText());
   /* Vyšetření je samo tím druhým krokem, takže „co Vás čeká pak" u něj nemá co
      dělat. Blok se jen schovává, ne maže: po přepnutí jazyka se musí dát
