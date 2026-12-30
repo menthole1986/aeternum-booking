@@ -1304,7 +1304,7 @@ function panelHTML() {
       ${!S.odkonzultace ? '' : `<p class="fine" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">${tr('backToConsultAsk')}<button type="button" class="linkbtn" data-act="radejikonzultace">${tr('backToConsultLink')}</button></p>`}`;
   }
 
-  /* Pod BMI 25 nenabízíme Marcela AI, jen konzultaci s konzultantem: takového
+  /* Pod BMI 20 nenabízíme Marcela AI, jen konzultaci s konzultantem: takového
      klienta je potřeba posoudit individuálně a to je rozhovor s člověkem.
      Míry sem chodí ze screeningu přes lookup. Když je neznáme, nabídka zůstane
      celá — je to zámek na líné cestě, stejně jako kontrola kontraindikace.
@@ -2100,7 +2100,7 @@ const BOOK_ERRORS = {
     'Based on your questionnaire we cannot offer you the therapy, so selling you a consultation would serve no purpose. Please call us on +420 775 481 700.'],
   advisor_off: ['Marcela AI právě dolaďujeme. Vyberte si prosím konzultanta, online nebo osobně v Praze.',
     'Marcel AI is being fine-tuned right now. Please choose a live coordinator, online or in person in Prague.'],
-  /* Pod BMI 25 je konzultace s konzultantem povinná. Stránka zkratku ani
+  /* Pod BMI 20 je konzultace s konzultantem povinná. Stránka zkratku ani
      Marcela AI takovému klientovi nenabízí (podHranici()), ale když přijde
      ze starého odkazu nebo s čerstvějším dotazníkem, odmítne ho server. */
   consult_first: ['Vstupní konzultaci u Vás přeskočit nejde. Objednejte si prosím konzultaci s konzultantem, online nebo osobně v Praze; na vyšetření se objednáte po ní.',
