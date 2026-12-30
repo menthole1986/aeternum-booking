@@ -514,19 +514,30 @@ const URLP = new URLSearchParams(location.search);
    vykreslení, přes `tr()`. Kdyby se vybíraly při načtení souboru, přepínač
    by potom už nic nepřekreslil.
    ========================================================================== */
-const LANGS = ['cs', 'en'];
+const LANGS = ['cs', 'en', 'ru'];
 const langFromUrl = () => {
   const v = String(URLP.get('lang') || '').trim().toLowerCase();
   return LANGS.indexOf(v) >= 0 ? v : '';
 };
 let LANG = 'cs';
 const isEn = () => LANG === 'en';
+const isRu = () => LANG === 'ru';
+/* Jazyky se indexují podle pořadí v LANGS, ne dvojicí „en, jinak cs“. Díky
+   tomu přidání dalšího jazyka znamená jen další prvek v poli a další znění
+   v překladech, nikde se nemusí sahat do větvení.
+
+   `pick` padá zpátky na češtinu, když znění v daném jazyce ještě nevzniklo.
+   Je to síť na dobu překládání, ne cíl: ruské tlačítko se v hlavičce
+   objeví, až bude přeloženo všechno, do té doby se ruština zkouší jen přes
+   `?lang=ru`. Čeština na klientské straně je chyba, ne varianta.      */
+const LI = () => { const i = LANGS.indexOf(LANG); return i < 0 ? 0 : i; };
+const pick = pair => (pair && (pair[LI()] || pair[0])) || '';
 /* Jedno znění česky, druhé anglicky, vedle sebe. Funkce místo řetězce tam,
    kde se do věty něco sází. */
 function tr(key, ...args) {
   const pair = T[key];
   if (!pair) return '';
-  const v = pair[isEn() ? 1 : 0];
+  const v = pick(pair);
   return typeof v === 'function' ? v(...args) : v;
 }
 
@@ -1235,12 +1246,23 @@ const DOW_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'
 const DOW_SHORT_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON_SHORT_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/* Ruština sází měsíc ve druhém pádě jako čeština („5 января“), ale bez tečky
+   za dnem a u celého data s čárkou za dnem v týdnu. Proto vlastní tabulka,
+   ne překlad té české. */
+const DOW_RU = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const DOW_SHORT_RU = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
+const MON_RU = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+const MON_SHORT_RU = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const hhmm = d => pad2(d.getHours()) + ':' + pad2(d.getMinutes());
-const dayShort = d => isEn() ? DOW_SHORT_EN[d.getDay()] : DOW_SHORT[d.getDay()];
+const dayShort = d => isEn() ? DOW_SHORT_EN[d.getDay()] : isRu() ? DOW_SHORT_RU[d.getDay()] : DOW_SHORT[d.getDay()];
 /* Krátké datum na dlaždici dne: česky „1. 12.", anglicky „1 Dec". */
-const dateShort = d => isEn() ? `${d.getDate()} ${MON_SHORT_EN[d.getMonth()]}` : `${d.getDate()}. ${d.getMonth() + 1}.`;
+const dateShort = d => isEn() ? `${d.getDate()} ${MON_SHORT_EN[d.getMonth()]}`
+  : isRu() ? `${d.getDate()} ${MON_SHORT_RU[d.getMonth()]}`
+  : `${d.getDate()}. ${d.getMonth() + 1}.`;
 /* Dlouhé datum: „pondělí 1. prosince" / „Monday 1 December". */
-const dateLong = d => isEn() ? `${DOW_EN[d.getDay()]} ${d.getDate()} ${MON_EN[d.getMonth()]}` : `${DOW[d.getDay()]} ${d.getDate()}. ${MON[d.getMonth()]}`;
+const dateLong = d => isEn() ? `${DOW_EN[d.getDay()]} ${d.getDate()} ${MON_EN[d.getMonth()]}`
+  : isRu() ? `${DOW_RU[d.getDay()]}, ${d.getDate()} ${MON_RU[d.getMonth()]}`
+  : `${DOW[d.getDay()]} ${d.getDate()}. ${MON[d.getMonth()]}`;
 let slotCache = null, pollTimer = null;
 
 /* ---------- panel ---------- */
@@ -1876,7 +1898,7 @@ async function submitLabData(btn) {
 }
 const manageError = x => {
   const p = MANAGE_ERRORS[x && x.code];
-  return p ? p[isEn() ? 1 : 0] : tr('errGenericCall');
+  return p ? pick(p) : tr('errGenericCall');
 };
 
 function manageWhen(iso) {
@@ -2110,7 +2132,7 @@ const BOOK_ERRORS = {
 };
 function bookError(x) {
   const pair = BOOK_ERRORS[x && x.code];
-  const m = pair && pair[isEn() ? 1 : 0];
+  const m = pair && pick(pair);
   if (m) return m.endsWith(' ') ? m + CFG.phone + '.' : m;
   return tr('errGenericBook');
 }
@@ -2460,8 +2482,14 @@ const ORPHAN_RE = /(^|[\s(„"'»–—])((?:[aiksuvozAIKSUVOZ]|[Dd]o|[Nn]a|[Pp]
    než jednopísmenné předložky se v angličtině na konec řádku pověsit smí.
    Číslo od jednotky se nerozpadá v obou jazycích. */
 const ORPHAN_EN_RE = /(^|[\s(„"'»–—])([aAI]) /g;
+/* Rusky visí na konci řádku totéž co česky, jen jsou to jiná slova. Kromě
+   jednopísmenných předložek jsou v seznamu i spojky „и“, „а“ a „о“, protože
+   v ruštině stojí samostatně a čtou se stejně špatně. */
+const ORPHAN_RU_RE = /(^|[\s(„"'»–—])((?:[вкосуаяиВКОСУАЯИ]|[Ии]з|[Нн]а|[Пп]о|[Зз]а|[Оо]т|[Дд]о|[Нн]е|[Нн]о|[Сс]о|[Вв]о|[Оо]б|[Дд]ля|[Пп]ри|[Нн]ад|[Пп]од|[Бб]ез|[Пп]ро|[Чч]ерез)) /g;
 function fixTextNode(n) {
-  const t = (isEn() ? n.data.replace(ORPHAN_EN_RE, '$1$2 ') : n.data.replace(ORPHAN_RE, '$1$2 '))
+  const t = (isEn() ? n.data.replace(ORPHAN_EN_RE, '$1$2 ')
+    : isRu() ? n.data.replace(ORPHAN_RU_RE, '$1$2 ')
+    : n.data.replace(ORPHAN_RE, '$1$2 '))
     .replace(/(\d) (?=\S)/g, '$1 ');
   if (t !== n.data) n.data = t;
 }
