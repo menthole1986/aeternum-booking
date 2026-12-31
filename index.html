@@ -813,6 +813,8 @@ const T = {
   ],
   advStartBtn: ['Spustit konzultaci', 'Start the consultation',
     'Начать консультацию'],
+  // Když stránka adresu nezná (návrat z platby v jiném prohlížeči).
+  yourMail: ['Váš e-mail', 'your email address', 'ваш e-mail'],
   advLinkByMail: [
     e => 'Odkaz Vám posíláme e-mailem na <b style="color:var(--ink)">' + esc(e) + '</b>.',
     e => 'We are sending the link to <b style="color:var(--ink)">' + esc(e) + '</b>.',
@@ -1637,11 +1639,11 @@ function panelHTML() {
       <h3>${tr('advReadyTitle')}</h3>
       <p class="lead" style="margin-top:14px">${tr('advReadyLead')}</p>
       ${B.advisorUrl ? `<a class="btn pri" href="${esc(odkazRu(B.advisorUrl))}" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))">${tr('advStartBtn')}</a>`
-        : `<p class="lead" style="margin-top:12px">${tr('advLinkByMail', S.a.email)}</p>`}
-      <p class="fine" style="margin-top:14px">${tr('advPaidFine', S.a.email)}</p></div>`;
+        : `<p class="lead" style="margin-top:12px">${tr('advLinkByMail', S.a.email || tr('yourMail'))}</p>`}
+      <p class="fine" style="margin-top:14px">${tr('advPaidFine', S.a.email || tr('yourMail'))}</p></div>`;
   }
   if (B.paid) {
-    const d = new Date(B.slot);
+    const d = new Date(B.slot || NaN);          // new Date(null) je 1. ledna 1970
     /* Bez platného termínu se žádný nevypisuje. Když sem doklepal někdo bez
        termínu (platba za něco, co termín nemá), stránka si dřív datum
        domyslela z prázdné hodnoty a klient četl „čtvrtek 1. ledna, 01:00,
@@ -1650,7 +1652,7 @@ function panelHTML() {
     return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('okConfirmed')}</span>
       <h3>${kdy ? tr('paidTitleSlot') : tr('paidTitleNoSlot')}</h3>
       ${kdy ? `<p class="lead" style="margin-top:14px">${kdy}</p>` : ''}
-      <p class="lead" style="margin-top:12px">${tr('paidLead', S.a.email)}</p>
+      <p class="lead" style="margin-top:12px">${tr('paidLead', S.a.email || tr('yourMail'))}</p>
       ${B.needsData ? `<button type="button" class="btn pri" data-act="labnow" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))">${tr('paidIntakeBtn')}</button>
       <p class="fine" style="margin-top:10px">${tr('paidIntakeFine')}</p>` : ''}
       ${B.manageUrl ? `<a class="btn ghost" href="${esc(odkazRu(B.manageUrl))}" style="margin-top:clamp(${B.needsData ? '10px,calc(.9*var(--u)),calc(14px*var(--k))' : '18px,calc(1.5*var(--u)),calc(28px*var(--k))'})">${tr('manageLinkBtn')}</a>` : ''}
@@ -2633,7 +2635,7 @@ function startPolling() {
     ticks++;
     if (S.verifying) { S.verifyStep = Math.min(2, Math.floor(ticks / 3)); rerender(); }
     try {
-      const j = await api('payStatus', { vs: S.booking.hold.vs }, 15000);
+      const j = await api('payStatus', { vs: S.booking.hold.vs, pt: S.booking.hold.pt || '' }, 15000);
       if (j.paid) {
         clearInterval(pollTimer);
         S.verifying = false;
@@ -2849,6 +2851,18 @@ if (S.kind !== kindFromUrl) {
 }
 applyLang();
 
+/* Podpis platby z návratové adresy. Bez něj server vrátí jen „zaplaceno“, žádné
+   údaje. Z adresy hned zmizí, ať nezůstane v historii ani v měření návštěvnosti. */
+function vezmiPodpisPlatby() {
+  const pt = URLP.get('pt');
+  if (!pt) return;
+  if (S.booking && S.booking.hold) { S.booking.hold.pt = pt; save(); }
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.delete('pt');
+    history.replaceState(null, '', u.toString());
+  } catch (e) {}
+}
 const attAction = URLP.get('att');
 const manageVs = URLP.get('vs'), manageT = URLP.get('t');
 
@@ -2867,6 +2881,7 @@ if (attAction && manageVs && manageT) {
     S.verifying = true;
     S.verifyStep = 0;
   }
+  vezmiPodpisPlatby();
   rerender();
   if (S.verifying) startPolling();
   prefill();
