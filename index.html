@@ -491,7 +491,7 @@ html,body{background:var(--ground);color:var(--ink)}
       <span class="eyebrow" id="heroStep">V případě, že si nejste jisti</span>
       <h1 class="h-l" id="heroTitle">Vstupní<br><span class="light">konzultace</span></h1>
       <p class="lead" id="heroLead" hidden style="margin-top:clamp(16px,calc(1.4*var(--u)),calc(28px*var(--k)))"></p>
-      <div class="bul" id="heroBul"><div>Seznámení s terapií redukce hmotnosti</div><div>Zodpovězení nejčastějších dotazů</div><div>Povinné měření InBody: při osobním vyšetření v Praze v ceně, před online vyšetřením si ho zajistíte ve fitness centru (asi 200 Kč)</div><div>Příprava podkladů a dokumentace pro lékařské vyšetření</div><div>Žádanka na odběr krve</div></div>
+      <div class="bul" id="heroBul"><div>Seznámení s terapií redukce hmotnosti</div><div>Zodpovězení nejčastějších dotazů</div><div>Povinné měření InBody: při osobním vyšetření v Praze v ceně, před online vyšetřením si ho zajistíte ve fitness centru (200 až 300 Kč)</div><div>Příprava podkladů a dokumentace pro lékařské vyšetření</div><div>Žádanka na odběr krve</div></div>
       <p class="fine" id="heroFine" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))"></p>
       <div id="heroStep2"><span class="eyebrow" style="margin-top:clamp(38px,calc(3.2*var(--u)),calc(58px*var(--k)))">Co Vás čeká pak</span><p class="notice" style="margin-top:clamp(10px,calc(0.8*var(--u)),calc(14px*var(--k)))"><span>⚠️</span><span>Pro posouzení vhodnosti terapie je nutné vstupní vyšetření krve, jehož výsledky bude mít lékař k dispozici, až se s Vámi setká osobně nebo online. Cena za odběr i vyšetření je <span id="heroExamPrice">3 970</span> Kč. Když si vezmete vstupní konzultaci, hradí se tato částka až po ní. Když ji přeskočíte, platí se rovnou při objednání k lékaři.</span></p><p class="reassure" style="margin-top:12px"><b>Ze vstupního screeningu nemusíte mít žádné obavy.</b> Ověřujeme jím, že je pro Vás terapie bezpečná a v jaké dávce začít.</p></div>
     </div>
@@ -685,9 +685,9 @@ const T = {
      slibovala měření všem. Zadání Marcela 30. 12. 2026. */
   bulInbodyLive: ['Měření InBody', 'InBody body composition measurement',
     'Анализ состава тела InBody'],
-  bulInbodyLater: ['Povinné měření InBody: při osobním vyšetření v Praze v ceně, před online vyšetřením si ho zajistíte ve fitness centru (asi 200 Kč)',
-    'Required InBody measurement: included if you come to the examination in Prague; before an online one you arrange it at a fitness centre (around CZK 200)',
-    'Обязательный анализ состава тела InBody: на осмотре в Праге он входит в цену, для онлайн-осмотра вы делаете его заранее в фитнес-центре (около 200 Kč)'],
+  bulInbodyLater: ['Povinné měření InBody: při osobním vyšetření v Praze v ceně, před online vyšetřením si ho zajistíte ve fitness centru (200 až 300 Kč)',
+    'Required InBody measurement: included if you come to the examination in Prague; before an online one you arrange it at a fitness centre (CZK 200 to 300)',
+    'Обязательный анализ состава тела InBody: на осмотре в Праге он входит в цену, для онлайн-осмотра вы делаете его заранее в фитнес-центре (200–300 Kč)'],
   heroFineCommon: [
     () => 'Konzultace s koordinátorem trvá ' + CFG.duration + ' minut, proběhne online nebo osobně v Praze ' +
       'a rezervace je platná po uhrazení poplatku.',
@@ -755,19 +755,19 @@ const T = {
       + 'Žádanku na odběr Vám pošleme e-mailem, nejpozději do 24 hodin od úhrady. Na odběr si musíte osobně zajít na odběrové místo a výsledky bývají obvykle do 48 hodin, '
       + 'takže doporučujeme jít alespoň 3–4 dny před vyšetřením; v Praze a okolí stačí 1–2 dny. Když to nestíháte, zvolte radši pozdější termín vyšetření. '
       + 'K vyšetření je povinná analýza složení těla (InBody), bez vstupních hodnot nejde po třech měsících dobře vyhodnotit Váš pokrok. '
-      + 'Když přijdete na vyšetření osobně do ordinace, změříme Vás sami a máte to v ceně. Před online vyšetřením si ji prosím zajistěte ve fitness centru, obvykle za poplatek kolem 200 Kč, '
+      + 'Když přijdete na vyšetření osobně do ordinace, změříme Vás sami a máte to v ceně. Před online vyšetřením si ji prosím zajistěte ve fitness centru, obvykle za poplatek 200 až 300 Kč, '
       + 'a report nám pošlete ještě před vyšetřením, bez něj bychom museli termín přesunout.',
     'The price covers both the blood draw at Synlab and the medical examination. The examination takes 40 minutes and can be held online or in person in Prague. '
       + 'We send you the lab request form by email, within 24 hours of your payment at the latest. You go to a collection point in person for the blood draw and results usually come back within 48 hours, '
       + 'so we recommend going at least 3 to 4 days before the examination; in Prague and the surrounding area 1 to 2 days is enough. If that is too tight, choose a later examination slot. '
       + 'A body composition analysis (InBody) is required for the examination; without your starting values we cannot properly assess your progress after three months. '
-      + 'If you come to the examination in person at the clinic, we measure you ourselves and it is included in the price. Before an online examination, please arrange it at a fitness centre, usually for a fee of around CZK 200, and send us the report before the examination; '
+      + 'If you come to the examination in person at the clinic, we measure you ourselves and it is included in the price. Before an online examination, please arrange it at a fitness centre, usually for a fee of CZK 200 to 300, and send us the report before the examination; '
       + 'without it we would have to move your appointment.',
     'В цену входят забор крови в Synlab и врачебный осмотр. Осмотр длится 40 минут и может пройти онлайн или лично в Праге. '
       + 'Направление на анализы мы пришлём по электронной почте не позднее чем через 24 часа после оплаты. Кровь нужно сдать лично в пункте забора крови, результаты обычно готовы в течение 48 часов, '
       + 'поэтому советуем сделать это минимум за 3–4 дня до осмотра; в Праге и окрестностях достаточно 1–2 дней. Если вы не успеваете, лучше выберите для осмотра более позднее время. '
       + 'К осмотру обязательно нужен анализ состава тела (InBody): без исходных значений через три месяца трудно оценить ваш прогресс. '
-      + 'Если вы придёте на осмотр лично, мы сделаем его сами, он входит в цену. Для онлайн-осмотра сделайте его, пожалуйста, заранее в фитнес-центре, обычно это стоит около 200 Kč, '
+      + 'Если вы придёте на осмотр лично, мы сделаем его сами, он входит в цену. Для онлайн-осмотра сделайте его, пожалуйста, заранее в фитнес-центре, обычно это стоит 200–300 Kč, '
       + 'и пришлите нам отчёт ещё до осмотра, иначе нам придётся перенести запись.'
   ],
 
