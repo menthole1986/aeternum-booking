@@ -482,7 +482,7 @@ html,body{background:var(--ground);color:var(--ink)}
       <span class="eyebrow" id="heroStep">V případě, že si nejste jisti</span>
       <h1 class="h-l" id="heroTitle">Vstupní<br><span class="light">konzultace</span></h1>
       <p class="lead" id="heroLead" hidden style="margin-top:clamp(16px,calc(1.4*var(--u)),calc(28px*var(--k)))"></p>
-      <div class="bul" id="heroBul"><div>Seznámení s terapií redukce hmotnosti</div><div>Zodpovězení nejčastějších dotazů</div><div>Měření InBody až při lékařském vyšetření, u online vyšetření si ho zajistíte sami</div><div>Příprava podkladů a dokumentace pro lékařské vyšetření</div><div>Žádanka na odběr krve</div></div>
+      <div class="bul" id="heroBul"><div>Seznámení s terapií redukce hmotnosti</div><div>Zodpovězení nejčastějších dotazů</div><div>Povinné měření InBody až při lékařském vyšetření, před online vyšetřením si ho zajistíte sami</div><div>Příprava podkladů a dokumentace pro lékařské vyšetření</div><div>Žádanka na odběr krve</div></div>
       <p class="fine" id="heroFine" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))"></p>
       <div id="heroStep2"><span class="eyebrow" style="margin-top:clamp(38px,calc(3.2*var(--u)),calc(58px*var(--k)))">Co Vás čeká pak</span><p class="notice" style="margin-top:clamp(10px,calc(0.8*var(--u)),calc(14px*var(--k)))"><span>⚠️</span><span>Pro posouzení vhodnosti terapie je nutné vstupní vyšetření krve, jehož výsledky bude mít lékař k dispozici, až se s Vámi setká osobně nebo online. Cena za odběr i vyšetření je <span id="heroExamPrice">3 970</span> Kč. Když si vezmete vstupní konzultaci, hradí se tato částka až po ní. Když ji přeskočíte, platí se rovnou při objednání k lékaři.</span></p><p class="reassure" style="margin-top:12px"><b>Ze vstupního screeningu nemusíte mít žádné obavy.</b> Ověřujeme jím, že je pro Vás terapie bezpečná a v jaké dávce začít.</p></div>
     </div>
@@ -650,8 +650,8 @@ const T = {
      pro některé volby, tak odrážka stojí v tokenu a vybírá ji funkce, ne aby
      slibovala měření všem. Zadání Marcela 30. 12. 2026. */
   bulInbodyLive: ['Měření InBody', 'InBody body composition measurement'],
-  bulInbodyLater: ['Měření InBody až při lékařském vyšetření, u online vyšetření si ho zajistíte sami',
-    'InBody measurement at the medical examination; for an online examination you arrange it yourself'],
+  bulInbodyLater: ['Povinné měření InBody až při lékařském vyšetření, před online vyšetřením si ho zajistíte sami',
+    'Required InBody measurement at the medical examination; before an online examination you arrange it yourself'],
   heroFineCommon: [
     () => 'Konzultace s koordinátorem trvá ' + CFG.duration + ' minut, proběhne online nebo osobně v Praze ' +
       'a rezervace je platná po uhrazení poplatku.',
@@ -702,15 +702,15 @@ const T = {
     'Cena zahrnuje odběr krve v Synlabu i lékařské vyšetření. Vyšetření trvá 40 minut a může proběhnout online nebo osobně v Praze. '
       + 'Žádanku na odběr Vám pošleme e-mailem, nejpozději do 24 hodin od úhrady. Na odběr si musíte osobně zajít na odběrové místo a výsledky bývají obvykle do 48 hodin, '
       + 'takže doporučujeme jít alespoň 3–4 dny před vyšetřením; v Praze a okolí stačí 1–2 dny. Když to nestíháte, zvolte radši pozdější termín vyšetření. '
-      + 'Když přijdete na vyšetření osobně do ordinace, změříme Vás na InBody sami. U online vyšetření si analýzu složení těla zajistěte prosím předem, '
-      + 'dělají ji například fitness centra nebo i některé polikliniky. '
-      + 'Povinná není, ale pomůže nám Váš případ posoudit výrazně přesněji: uvidíme poměr svalů a tuku, ne jen číslo na váze.',
+      + 'K vyšetření je povinná analýza složení těla (InBody), bez vstupních hodnot nejde po třech měsících dobře vyhodnotit Váš pokrok. '
+      + 'Když přijdete na vyšetření osobně do ordinace, změříme Vás sami. Před online vyšetřením si ji zajistěte prosím předem a report nám pošlete ještě před vyšetřením, '
+      + 'bez něj bychom museli termín přesunout. Dělají ji například fitness centra nebo i některé polikliniky.',
     'The price covers both the blood draw at Synlab and the medical examination. The examination takes 40 minutes and can be held online or in person in Prague. '
       + 'We send you the lab request form by email, within 24 hours of your payment at the latest. You go to a collection point in person for the blood draw and results usually come back within 48 hours, '
       + 'so we recommend going at least 3 to 4 days before the examination; in Prague and the surrounding area 1 to 2 days is enough. If that is too tight, choose a later examination slot. '
-      + 'If you come to the examination in person at the clinic, we measure you on our InBody ourselves. For an online examination, please arrange a body composition analysis beforehand; '
-      + 'fitness centres and some medical centres offer it. '
-      + 'It is not compulsory, but it lets us assess your case far more precisely: we see the ratio of muscle to fat, not just a number on the scales.'
+      + 'A body composition analysis (InBody) is required for the examination; without your starting values we cannot properly assess your progress after three months. '
+      + 'If you come to the examination in person at the clinic, we measure you ourselves. Before an online examination, please arrange it beforehand and send us the report before the examination; '
+      + 'without it we would have to move your appointment. Fitness centres and some medical centres offer it.'
   ],
 
   /* ── ověřování platby ── */
