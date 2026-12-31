@@ -209,6 +209,9 @@ h3.grad,.h3grad{display:block;width:fit-content;align-self:flex-start;background
 .qrwrap dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:clamp(13px,calc(.9*var(--u)),calc(17px*var(--k)))}
 .qrwrap dt{color:var(--dim);font-size:clamp(10px,calc(.68*var(--u)),calc(12px*var(--k)));letter-spacing:.22em;text-transform:uppercase;font-weight:600;align-self:center}
 .qrwrap dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+/* Když se údaje vedle QR nevejdou, jdou pod něj. V mřížce na šířce tabletu
+   vyjíždělo číslo účtu z karty ven, ve všech jazycích. */
+.qrwrap{display:flex;flex-wrap:wrap;justify-content:center}.qrwrap dl{flex:1 1 300px}
 @media (max-width:560px){.qrwrap{grid-template-columns:1fr;justify-items:center}.qrwrap dl{width:100%}}
 /* načítání: kostra termínů a spinner v tlačítku */
 @keyframes shimmer{0%{background-position:-420px 0}100%{background-position:420px 0}}
