@@ -987,6 +987,12 @@ const T = {
     () => `<b style="color:var(--ink)">All slots are taken at the moment.</b> Call us on ${esc(tel(CFG.phone))} or write to <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a> and we will find a slot for you and book it over the phone.`,
     () => `<b style="color:var(--ink)">Свободного времени сейчас нет.</b> Позвоните нам по номеру ${esc(tel(CFG.phone))} или напишите на <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a>, мы найдём для вас время и запишем вас по телефону.`
   ],
+  slotsFailed: [
+    () => `<b style="color:var(--ink)">Termíny se nepodařilo načíst.</b> Zkuste to prosím znovu, nebo nám zavolejte na ${esc(tel(CFG.phone))} a termín Vám rezervujeme po telefonu.`,
+    () => `<b style="color:var(--ink)">We could not load the available slots.</b> Please try again, or call us on ${esc(tel(CFG.phone))} and we will book a slot for you over the phone.`,
+    () => `<b style="color:var(--ink)">Не удалось загрузить свободное время.</b> Попробуйте, пожалуйста, ещё раз или позвоните нам по номеру ${esc(tel(CFG.phone))}, и мы запишем вас по телефону.`
+  ],
+  slotsRetry: ['Načíst znovu', 'Try again', 'Загрузить ещё раз'],
   ariaDay: ['Den', 'Day',
     'День'],
   ariaTime: ['Čas', 'Time',
@@ -1607,7 +1613,7 @@ const dateShort = d => isEn() ? `${d.getDate()} ${MON_SHORT_EN[d.getMonth()]}`
 const dateLong = d => isEn() ? `${DOW_EN[d.getDay()]} ${d.getDate()} ${MON_EN[d.getMonth()]}`
   : isRu() ? `${DOW_RU[d.getDay()]}, ${d.getDate()} ${MON_RU[d.getMonth()]}`
   : `${DOW[d.getDay()]} ${d.getDate()}. ${MON[d.getMonth()]}`;
-let slotCache = null, pollTimer = null;
+let slotCache = null, slotsFailed = false, pollTimer = null;
 
 /* Odkazy na Marcela AI a na správu termínu posílá server bez jazyka, ruský
    klient by na nich spadl do češtiny. */
@@ -1752,6 +1758,10 @@ function slotsHTML(withForm = true) {
       <div class="skel-times">${[0,1,2,3,4,5].map(() => '<div class="skel"></div>').join('')}</div>
       <p class="skel-note"><span class="sp dark"></span><span>${tr('slotsLoading')}</span></p>`;
   }
+  /* Nenačtené termíny nejsou totéž co vyprodané. Dřív se místo nich ukázaly
+     vymyšlené časy a klient zjistil až při odeslání, že neplatí. */
+  if (slotsFailed) return `<p class="emptyslots">${tr('slotsFailed')}</p>
+    <button type="button" class="btn ghost" data-act="slotsretry" style="margin-top:14px">${tr('slotsRetry')}</button>`;
   /* Vyprodané termíny nejsou slepá ulička: klinika je dobírá po telefonu. Do
      27. 11. 2026 tu stála jen výzva zavolat a číslo bez mezer. */
   if (!slotCache.length) return `<p class="emptyslots">${tr('slotsEmpty')}</p>`;
@@ -2406,6 +2416,7 @@ document.addEventListener('click', async e => {
   if (b.dataset.btype) { S.booking.type = b.dataset.btype; S.booking.slot = null; slotCache = null; rerender(); if (b.dataset.btype !== 'advisor') loadSlots(); return; }
   if (b.dataset.day) { S.booking.day = b.dataset.day; S.booking.slot = null; rerender(); return; }
   if (b.dataset.slot) { S.booking.slot = b.dataset.slot; rerender(); return; }
+  if (b.dataset.act === 'slotsretry') { slotCache = null; rerender(); return; }
   if (b.id === 'bookBtn') { await submitBooking(b); return; }
   if (b.dataset.act === 'mreschedule') { S.manage.mode = 'reschedule'; S.booking.slot = null; S.booking.day = null; slotCache = null; rerender(); loadSlots(); return; }
   if (b.dataset.act === 'mcancel') { S.manage.mode = 'cancel'; rerender(); return; }
@@ -2450,9 +2461,10 @@ document.addEventListener('change', e => {
 async function loadSlots() {
   // AI konzultant termín nepotřebuje, takže se na volné sloty vůbec neptáme.
   if (!S.booking.type || S.booking.type === 'advisor') return;
+  slotsFailed = false;
   try {
     slotCache = CFG.apiUrl ? ((await api('slots', { type: S.booking.type, kind: S.kind }, 20000)).slots || []) : demoSlots();
-  } catch (e) { slotCache = demoSlots(); }
+  } catch (e) { slotCache = []; slotsFailed = true; }
   rerender();
 }
 
@@ -2510,6 +2522,9 @@ const BOOK_ERRORS = {
   rate_limited: ['Příliš mnoho pokusů. Zkuste to prosím za chvíli.',
     'Too many attempts. Please try again in a moment.',
     'Слишком много попыток. Попробуйте, пожалуйста, чуть позже.'],
+  too_many: ['Další rezervaci teď založit nejde. Pokud už máte termín, který čeká na platbu, dokončete prosím ten, nebo nám zavolejte na +420 775 481 700.',
+    'We cannot open another booking right now. If you already have a slot waiting for payment, please finish that one, or call us on +420 775 481 700.',
+    'Сейчас оформить ещё одну запись нельзя. Если у вас уже есть запись, которая ждёт оплаты, завершите, пожалуйста, её или позвоните нам по номеру +420 775 481 700.'],
   need_screening: ['Konzultace s Marcelem AI navazuje na vyplněný e-screening. Vyplňte ho prosím nejdřív, nebo si vyberte konzultanta.',
     'A consultation with Marcel AI builds on a completed e-screening. Please complete the e-screening first, or choose a live coordinator.',
     'Для консультации с Marcel AI нужен заполненный e-скрининг. Сначала заполните его, пожалуйста, или выберите консультацию с координатором.'],
@@ -2633,6 +2648,9 @@ function startPolling() {
   let ticks = 0;
   pollTimer = setInterval(async () => {
     ticks++;
+    /* Po deseti minutách stačí ptát se jednou za půl minuty. Otevřená stránka
+       jinak celé hodiny zaměstnává skript kvůli převodu, který přijde zítra. */
+    if (!fast && ticks > 75 && ticks % 4) return;
     if (S.verifying) { S.verifyStep = Math.min(2, Math.floor(ticks / 3)); rerender(); }
     try {
       const j = await api('payStatus', { vs: S.booking.hold.vs, pt: S.booking.hold.pt || '' }, 15000);
