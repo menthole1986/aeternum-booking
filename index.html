@@ -50,7 +50,7 @@ main > .screen{width:100%;animation:rise .4s ease both}
 .linkbtn:hover{color:var(--ink)}
 .top-actions{display:flex;align-items:center;gap:clamp(14px,calc(1.4*var(--u)),calc(26px*var(--k)))}
 /* Přepínač jazyka. Stejné rozměry a stejné chování jako na kalkulačce
-   (.lang-toggle / .lang-btn), jen dvě tlačítka a barvy ze světlé palety. */
+   (.lang-toggle / .lang-btn), jen tři tlačítka a barvy ze světlé palety. */
 .lang-toggle{display:flex;align-items:center;gap:6px;flex:none}
 .lang-btn{background:rgba(255,255,255,.5);border:1px solid var(--line2);color:var(--dim);
   font-size:11px;font-weight:700;letter-spacing:1px;padding:4px 10px;border-radius:6px;
@@ -262,13 +262,18 @@ h3.grad,.h3grad{display:block;width:fit-content;align-self:flex-start;background
   .uf input{overflow-wrap:anywhere}
   .summ dd,.qrwrap dd{overflow-wrap:anywhere}
 }
-@media (max-width:560px){
-  /* hlavička na malém telefonu: necháváme jen novou rezervaci, odkaz na web je v patičce */
+/* Se třemi jazyky potřebuje hlavička víc místa, zlomy jsou proto výš než
+   u zbytku stránky: menší písmo odkazů, pak bez odkazu na web, pak dva řádky. */
+@media (max-width:900px){.top-actions .linkbtn{font-size:10px;letter-spacing:.14em}}
+@media (max-width:760px){
+  /* necháváme jen novou rezervaci, odkaz na web je v patičce */
   .top-actions a.linkbtn{display:none}
+}
+@media (max-width:560px){
   .top{gap:12px}
   .top-actions{gap:12px}
 }
-@media (max-width:400px){
+@media (max-width:560px){
   /* Na úzkém telefonu se logo, přepínač a „nová rezervace" na jeden řádek
      nevejdou. Hlavička se proto zalomí: logo nahoře, pod ním přepínač vlevo
      a nová rezervace vpravo. Přepínač si nechává svoje rozměry, aby vypadal
@@ -472,6 +477,7 @@ html,body{background:var(--ground);color:var(--ink)}
       <div class="lang-toggle" role="group" aria-label="Jazyk / Language">
         <button type="button" class="lang-btn active" id="lang-cs" data-lang="cs">CS</button>
         <button type="button" class="lang-btn" id="lang-en" data-lang="en">EN</button>
+        <button type="button" class="lang-btn" id="lang-ru" data-lang="ru">RU</button>
       </div>
       <button type="button" class="linkbtn" id="restartBtn" data-act="restart">Nová rezervace</button>
       <a class="linkbtn" id="siteLink" href="https://www.aeternumclinic.cz">Zpátky na web ›</a>
@@ -507,7 +513,7 @@ const URLP = new URLSearchParams(location.search);
 
 /* ==========================================================================
    Jazyk
-   Dvě hodnoty, `cs` a `en`; cokoliv jiného i prázdno je čeština. Jazyk se
+   Tři hodnoty, `cs`, `en` a `ru`; cokoliv jiného i prázdno je čeština. Jazyk se
    neodvozuje z prohlížeče ani z IP adresy. `?lang=en` v adrese přebíjí
    uloženou volbu: odkaz ze screeningu i z e-mailu nese jazyk klienta.
    Překlady jsou na jednom místě (`T` pod CFG) a rozbalují se až při
@@ -527,12 +533,11 @@ const isRu = () => LANG === 'ru';
    v překladech, nikde se nemusí sahat do větvení.
 
    `pick` padá zpátky na češtinu, když znění v daném jazyce ještě nevzniklo.
-   Je to síť na dobu překládání, ne cíl: ruské tlačítko se v hlavičce
-   objeví, až bude přeloženo všechno, do té doby se ruština zkouší jen přes
-   `?lang=ru`. Čeština na klientské straně je chyba, ne varianta.      */
+   Je to síť, ne cíl: čeština u ruského klienta je chyba, ne varianta.
+   Prázdné jsou schválně jen klíče, které mluví jediným jazykem (examLang). */
 const LI = () => { const i = LANGS.indexOf(LANG); return i < 0 ? 0 : i; };
 const pick = pair => (pair && (pair[LI()] || pair[0])) || '';
-/* Jedno znění česky, druhé anglicky, vedle sebe. Funkce místo řetězce tam,
+/* Znění česky, anglicky a rusky vedle sebe. Funkce místo řetězce tam,
    kde se do věty něco sází. */
 function tr(key, ...args) {
   const pair = T[key];
@@ -617,51 +622,82 @@ const CFG = {
 
 /* ==========================================================================
    Překlady
-   Jedno místo pro celou stránku. V každém řádku stojí obě znění vedle sebe,
-   [česky, anglicky], aby nešlo změnit jedno bez druhého. Kde se do věty něco
+   Jedno místo pro celou stránku. V každém řádku stojí znění vedle sebe,
+   [česky, anglicky, rusky], aby nešlo změnit jedno bez druhých. Ruština se
+   někde záměrně liší: klient do kliniky nemusí, viz docs/preklad-ru.md
+   v aeternum-clinic. Kde se do věty něco
    sází, je to funkce: vyhodnotí se až při vykreslení, ne při načtení souboru.
    Anglická věta se neskládá z kusů po česku; kde čeština skloňuje nebo má
    dvojtvar typu „Přečetl(a)", je anglická věta napsaná vlastním způsobem.
    ========================================================================== */
+/* Ruské tvary po číslovce: 1 месяц, 2 месяца, 5 месяцев. */
+const ruTvar = (n, jeden, dva, pet) => {
+  const a = Math.abs(n) % 100, b = a % 10;
+  return a > 10 && a < 20 ? pet : b === 1 ? jeden : b > 1 && b < 5 ? dva : pet;
+};
+const ruHodin = n => n + ' ' + ruTvar(n, 'час', 'часа', 'часов');
+/* „меньше 1 часа, меньше 8 часов“: druhý pád, jiné tvary než výš. */
+const ruMeneHodin = n => n + ' ' + ruTvar(n, 'часа', 'часов', 'часов');
+/* „до среды, 7 января, 14:00“ */
+const ruDoKdy = iso => {
+  const d = new Date(iso);
+  return `до ${DOW_RU_2P[d.getDay()]}, ${d.getDate()} ${MON_RU[d.getMonth()]}, ${hhmm(d)}`;
+};
+
 const T = {
   /* ── hlavička, patička, titulek stránky ── */
-  navRestart: ['Nová rezervace', 'New booking'],
-  navSite: ['Zpátky na web ›', 'Back to the website ›'],
-  footGdpr: ['Zásady zpracování osobních údajů', 'Personal data protection policy'],
-  titleConsult: ['Vstupní konzultace · Aeternum Clinic', 'Initial consultation · Aeternum Clinic'],
-  titleExam: ['Lékařské vyšetření · Aeternum Clinic', 'Medical examination · Aeternum Clinic'],
+  navRestart: ['Nová rezervace', 'New booking',
+    'Новая запись'],
+  navSite: ['Zpátky na web ›', 'Back to the website ›',
+    'Назад на сайт ›'],
+  footGdpr: ['Zásady zpracování osobních údajů', 'Personal data protection policy',
+    'Правила обработки персональных данных (на чешском языке)'],
+  titleConsult: ['Vstupní konzultace · Aeternum Clinic', 'Initial consultation · Aeternum Clinic',
+    'Вводная консультация · Aeternum Clinic'],
+  titleExam: ['Lékařské vyšetření · Aeternum Clinic', 'Medical examination · Aeternum Clinic',
+    'Врачебный осмотр · Aeternum Clinic'],
   metaDesc: ['Rezervace vstupní konzultace v Aeternum Clinic. Vyberte si termín online nebo osobně v Praze.',
-    'Book an initial consultation at Aeternum Clinic. Choose a slot online or in person in Prague.'],
+    'Book an initial consultation at Aeternum Clinic. Choose a slot online or in person in Prague.',
+    'Запись на вводную консультацию в Aeternum Clinic. Выберите удобное время онлайн или лично в Праге.'],
 
   /* ── levý sloupec: vstupní konzultace ── */
-  heroStepConsult: ['V případě, že si nejste jisti', 'If you are not sure yet'],
+  heroStepConsult: ['V případě, že si nejste jisti', 'If you are not sure yet',
+    'Если вы ещё не уверены'],
   heroTitleConsult: ['Vstupní<br><span class="light">konzultace</span>',
-    'Initial<br><span class="light">consultation</span>'],
+    'Initial<br><span class="light">consultation</span>',
+    'Вводная<br><span class="light">консультация</span>'],
   heroBulConsult: [
     ['Seznámení s terapií redukce hmotnosti', 'Zodpovězení nejčastějších dotazů',
       'Příprava podkladů a dokumentace pro lékařské vyšetření', 'Žádanka na odběr krve'],
     ['An introduction to weight reduction therapy', 'Answers to the questions clients ask most often',
       'Preparation of your records and documents for the medical examination',
-      'A lab request form for your blood draw']
+      'A lab request form for your blood draw'],
+    ['Знакомство с терапией для снижения веса', 'Ответы на самые частые вопросы',
+      'Подготовка данных и документов к врачебному осмотру', 'Направление на анализы крови']
   ],
   /* InBody měříme tam, kde se s klientem potkáme osobně. U konzultace v Praze
      je to rovnou na ní; u Marcela AI a u online konzultace až při lékařském
      vyšetření, a když je online i to, zajistí si ho klient sám. Platí to jen
      pro některé volby, tak odrážka stojí v tokenu a vybírá ji funkce, ne aby
      slibovala měření všem. Zadání Marcela 30. 12. 2026. */
-  bulInbodyLive: ['Měření InBody', 'InBody body composition measurement'],
+  bulInbodyLive: ['Měření InBody', 'InBody body composition measurement',
+    'Анализ состава тела InBody'],
   bulInbodyLater: ['Povinné měření InBody až při lékařském vyšetření, před online vyšetřením si ho zajistíte sami',
-    'Required InBody measurement at the medical examination; before an online examination you arrange it yourself'],
+    'Required InBody measurement at the medical examination; before an online examination you arrange it yourself',
+    'Обязательный анализ состава тела InBody, уже на врачебном осмотре; для онлайн-осмотра вы делаете его сами заранее'],
   heroFineCommon: [
     () => 'Konzultace s koordinátorem trvá ' + CFG.duration + ' minut, proběhne online nebo osobně v Praze ' +
       'a rezervace je platná po uhrazení poplatku.',
     () => 'The consultation with a care coordinator takes ' + CFG.duration + ' minutes and is held online or ' +
-      'in person in Prague. The booking becomes valid once the fee has been paid.'
+      'in person in Prague. The booking becomes valid once the fee has been paid.',
+    () => 'Консультация с координатором длится ' + CFG.duration + ' ' + ruTvar(CFG.duration, 'минуту', 'минуты', 'минут') +
+      ' и проходит онлайн или лично в Праге. Запись действительна после оплаты.'
   ],
   /* Odpočet z první platby za program skončil 30. 11. 2026. Vstupní konzultace
      se neodečítá od ničeho, ani ta s Marcelem AI. Zadání Marcela: program je
      nově levnější už sám o sobě a čas konzultanta něco stojí. */
   heroFinePlain: [
+    () => tr('heroFineCommon'),
     () => tr('heroFineCommon'),
     () => tr('heroFineCommon')
   ],
@@ -669,9 +705,12 @@ const T = {
     () => 'S AI konzultantem si můžete povídat hned po zaplacení ' + money(CFG.advisorPrice) + ' a odkaz platí ' +
       CFG.advisorHours + ' hodin. ' + tr('heroFineCommon'),
     () => 'You can start talking to the AI consultant as soon as you have paid ' + money(CFG.advisorPrice) +
-      ', and the link stays valid for ' + CFG.advisorHours + ' hours. ' + tr('heroFineCommon')
+      ', and the link stays valid for ' + CFG.advisorHours + ' hours. ' + tr('heroFineCommon'),
+    () => 'Разговор с ' + esc(CFG.advisorName) + ' можно начать сразу после оплаты ' + money(CFG.advisorPrice) +
+      ', ссылка действует ' + ruHodin(CFG.advisorHours) + '. ' + tr('heroFineCommon')
   ],
-  heroStep2Eyebrow: ['Co Vás čeká pak', 'What comes next'],
+  heroStep2Eyebrow: ['Co Vás čeká pak', 'What comes next',
+    'Что будет дальше'],
   heroStep2Notice: [
     () => 'Pro posouzení vhodnosti terapie je nutné vstupní vyšetření krve, jehož výsledky bude mít lékař ' +
       'k dispozici, až se s Vámi setká osobně nebo online. Cena za odběr i vyšetření je ' + money(CFG.examPrice) +
@@ -680,23 +719,33 @@ const T = {
     () => 'To judge whether the therapy is suitable for you, an initial blood test is required. The doctor will ' +
       'have the results in front of them when you meet, in person or online. The blood draw and the examination ' +
       'together cost ' + money(CFG.examPrice) + '. If you take the initial consultation, you pay this amount ' +
-      'after it. If you skip the consultation, you pay when you book the doctor.'
+      'after it. If you skip the consultation, you pay when you book the doctor.',
+    () => 'Чтобы понять, подходит ли вам терапия, нужны анализы крови. Их результаты будут у врача, ' +
+      'когда он встретится с вами лично или онлайн. Забор крови и осмотр вместе стоят ' + money(CFG.examPrice) +
+      '. Если вы выбираете вводную консультацию, эта сумма оплачивается после неё. Если вы её пропускаете, ' +
+      'оплата проходит сразу при записи к врачу.'
   ],
   heroStep2Reassure: [
     '<b>Ze vstupního screeningu nemusíte mít žádné obavy.</b> Ověřujeme jím, že je pro Vás terapie bezpečná a v jaké dávce začít.',
-    '<b>There is nothing to worry about in the initial screening.</b> It confirms that the therapy is safe for you and which dose to start with.'
+    '<b>There is nothing to worry about in the initial screening.</b> It confirms that the therapy is safe for you and which dose to start with.',
+    '<b>Из-за первичного скрининга не стоит волноваться.</b> Он нужен, чтобы убедиться, что терапия для вас безопасна, и понять, с какой дозы начать.'
   ],
 
   /* ── levý sloupec: lékařské vyšetření ── */
-  heroStepExam: ['Druhý krok', 'Step two'],
+  heroStepExam: ['Druhý krok', 'Step two',
+    'Второй шаг'],
   heroTitleExam: ['Lékařské<br><span class="light">vyšetření</span>',
-    'Medical<br><span class="light">examination</span>'],
-  heroLeadExam: ['Vstupní screening u lékaře, který:', 'The initial screening with a doctor, who will:'],
+    'Medical<br><span class="light">examination</span>',
+    'Врачебный<br><span class="light">осмотр</span>'],
+  heroLeadExam: ['Vstupní screening u lékaře, který:', 'The initial screening with a doctor, who will:',
+    'Первичный скрининг у врача, который:'],
   heroBulExam: [
     ['Projde s Vámi výsledky krevních testů', 'Posoudí vhodnost terapie a nastaví dávkování',
       'Vystaví recept a plán sledování'],
     ['Go through your blood test results with you', 'Assess whether the therapy is suitable and set your dose',
-      'Issue your prescription and a monitoring plan']
+      'Issue your prescription and a monitoring plan'],
+    ['Разберёт с вами результаты анализов крови', 'Оценит, подходит ли вам терапия, и подберёт дозировку',
+      'Выпишет рецепт и составит план наблюдения']
   ],
   heroFineExam: [
     'Cena zahrnuje odběr krve v Synlabu i lékařské vyšetření. Vyšetření trvá 40 minut a může proběhnout online nebo osobně v Praze. '
@@ -710,99 +759,157 @@ const T = {
       + 'so we recommend going at least 3 to 4 days before the examination; in Prague and the surrounding area 1 to 2 days is enough. If that is too tight, choose a later examination slot. '
       + 'A body composition analysis (InBody) is required for the examination; without your starting values we cannot properly assess your progress after three months. '
       + 'If you come to the examination in person at the clinic, we measure you ourselves. Before an online examination, please arrange it beforehand and send us the report before the examination; '
-      + 'without it we would have to move your appointment. Fitness centres and some medical centres offer it.'
+      + 'without it we would have to move your appointment. Fitness centres and some medical centres offer it.',
+    'В цену входят забор крови в Synlab и врачебный осмотр. Осмотр длится 40 минут и может пройти онлайн или лично в Праге. '
+      + 'Направление на анализы мы пришлём по электронной почте не позднее чем через 24 часа после оплаты. Кровь нужно сдать лично в пункте забора крови, результаты обычно готовы в течение 48 часов, '
+      + 'поэтому советуем сделать это минимум за 3–4 дня до осмотра; в Праге и окрестностях достаточно 1–2 дней. Если вы не успеваете, лучше выберите для осмотра более позднее время. '
+      + 'К осмотру обязательно нужен анализ состава тела (InBody): без исходных значений через три месяца трудно оценить ваш прогресс. '
+      + 'Если вы придёте на осмотр лично, мы сделаем его сами. Для онлайн-осмотра сделайте его, пожалуйста, заранее и пришлите нам отчёт ещё до осмотра, '
+      + 'иначе нам придётся перенести запись. Его делают, например, фитнес-центры и некоторые поликлиники.'
   ],
 
+  /* V jakém jazyce vyšetření probíhá. Jen rusky a před platbou, v češtině
+     a angličtině není co říkat, proto prázdné. Marcel 31. 12. 2026. */
+  examLang: ['', '',
+    typ => '<b>Осмотр проходит на чешском или английском языке.</b> Вы можете взять с собой человека, который будет вам переводить, онлайн это тоже возможно. ' +
+      (typ === 'osobne'
+        ? 'Приезжать в клинику при этом не обязательно, всё можно решить и дистанционно.'
+        : 'Приезжать в клинику не нужно, всё можно решить дистанционно.')],
+
   /* ── ověřování platby ── */
-  verifyEyebrow: ['Zpracováváme platbu', 'Processing your payment'],
-  verifyTitle: ['Ještě chviličku', 'Just a moment'],
+  verifyEyebrow: ['Zpracováváme platbu', 'Processing your payment',
+    'Обрабатываем оплату'],
+  verifyTitle: ['Ještě chviličku', 'Just a moment',
+    'Ещё минутку'],
   verifyLead: ['Ověřujeme platbu a potvrzujeme Váš termín. Nezavírejte prosím tuto stránku.',
-    'We are checking your payment and confirming your slot. Please do not close this page.'],
+    'We are checking your payment and confirming your slot. Please do not close this page.',
+    'Мы проверяем оплату и подтверждаем вашу запись. Пожалуйста, не закрывайте эту страницу.'],
   verifySteps: [
     ['Platba přijata', 'Potvrzujeme termín v kalendáři', 'Posíláme potvrzení na e-mail'],
-    ['Payment received', 'Confirming your slot in the calendar', 'Sending the confirmation to your email']
+    ['Payment received', 'Confirming your slot in the calendar', 'Sending the confirmation to your email'],
+    ['Оплата получена', 'Подтверждаем время в календаре', 'Отправляем подтверждение на e-mail']
   ],
 
   /* ── zaplacená AI konzultace ── */
   /* Úplná stopka pod BMI 20. Text pod nadpisem je BOOK_ERRORS.contra_block. */
-  stopEyebrow: ['Rezervace', 'Booking'],
-  stopTitle: ['Termín Vám nabídnout nemůžeme', 'We cannot offer you an appointment'],
-  okPaid: ['Zaplaceno', 'Paid'],
-  advReadyTitle: ['Konzultace je připravená', 'Your consultation is ready'],
+  stopEyebrow: ['Rezervace', 'Booking',
+    'Запись'],
+  stopTitle: ['Termín Vám nabídnout nemůžeme', 'We cannot offer you an appointment',
+    'Мы не можем предложить вам запись'],
+  okPaid: ['Zaplaceno', 'Paid',
+    'Оплачено'],
+  advReadyTitle: ['Konzultace je připravená', 'Your consultation is ready',
+    'Консультация готова'],
   advReadyLead: [
     () => esc(CFG.advisorName) + ' na Vás čeká. Nemusíte hned, odkaz platí ' + CFG.advisorHours +
       ' hodin a během nich se ke konzultaci můžete vracet.',
     () => esc(CFG.advisorName) + ' is waiting for you. There is no need to start now: the link stays valid for ' +
-      CFG.advisorHours + ' hours and you can come back to the consultation at any point in that time.'
+      CFG.advisorHours + ' hours and you can come back to the consultation at any point in that time.',
+    () => esc(CFG.advisorName) + ' вас ждёт. Начинать прямо сейчас не обязательно: ссылка действует ' + ruHodin(CFG.advisorHours) +
+      ', и всё это время к консультации можно возвращаться.'
   ],
-  advStartBtn: ['Spustit konzultaci', 'Start the consultation'],
+  advStartBtn: ['Spustit konzultaci', 'Start the consultation',
+    'Начать консультацию'],
   advLinkByMail: [
     e => 'Odkaz Vám posíláme e-mailem na <b style="color:var(--ink)">' + esc(e) + '</b>.',
-    e => 'We are sending the link to <b style="color:var(--ink)">' + esc(e) + '</b>.'
+    e => 'We are sending the link to <b style="color:var(--ink)">' + esc(e) + '</b>.',
+    e => 'Ссылку мы отправляем на <b style="color:var(--ink)">' + esc(e) + '</b>.'
   ],
   advPaidFine: [
     e => 'Odkaz i doklad o platbě máme poslané na ' + esc(e) + '.',
-    e => 'We have sent the link and the receipt to ' + esc(e) + '.'
+    e => 'We have sent the link and the receipt to ' + esc(e) + '.',
+    e => 'Ссылку и документ об оплате мы отправили на ' + esc(e) + '.'
   ],
 
   /* ── zaplacený termín ── */
-  okConfirmed: ['Potvrzeno', 'Confirmed'],
-  paidTitleSlot: ['Termín je Váš', 'Your slot is confirmed'],
-  paidTitleNoSlot: ['Platba dorazila', 'Your payment has arrived'],
+  okConfirmed: ['Potvrzeno', 'Confirmed',
+    'Подтверждено'],
+  paidTitleSlot: ['Termín je Váš', 'Your slot is confirmed',
+    'Вы записаны'],
+  paidTitleNoSlot: ['Platba dorazila', 'Your payment has arrived',
+    'Оплата получена'],
   paidWhen: [
     (d, typ) => dateLong(d) + ', ' + hhmm(d) + ', ' + (typ === 'online' ? 'online' : 'osobně v Praze') + '.',
-    (d, typ) => dateLong(d) + ', ' + hhmm(d) + ', ' + (typ === 'online' ? 'online' : 'in person in Prague') + '.'
+    (d, typ) => dateLong(d) + ', ' + hhmm(d) + ', ' + (typ === 'online' ? 'online' : 'in person in Prague') + '.',
+    (d, typ) => dateLong(d) + ', ' + hhmm(d) + ', ' + (typ === 'online' ? 'онлайн' : 'лично в Праге') + '.'
   ],
   paidLead: [
     e => 'Potvrzení a pozvánku do kalendáře jsme poslali na <b style="color:var(--ink)">' + esc(e) +
       '</b>. Den před ' + (isExam() ? 'vyšetřením' : 'konzultací') + ' Vám přijde SMS připomínka.',
     e => 'We have sent the confirmation and a calendar invitation to <b style="color:var(--ink)">' + esc(e) +
-      '</b>. You will get an SMS reminder the day before your ' + (isExam() ? 'examination' : 'consultation') + '.'
+      '</b>. You will get an SMS reminder the day before your ' + (isExam() ? 'examination' : 'consultation') + '.',
+    e => 'Подтверждение и приглашение в календарь мы отправили на <b style="color:var(--ink)">' + esc(e) + '</b>. ' +
+      (isExam() ? 'За день до осмотра вам придёт SMS с напоминанием.' : 'За день до консультации вам придёт SMS с напоминанием.')
   ],
-  paidIntakeBtn: ['Pokračovat na vstupní dotazník', 'Continue to the intake questionnaire'],
+  paidIntakeBtn: ['Pokračovat na vstupní dotazník', 'Continue to the intake questionnaire',
+    'Перейти к вводной анкете'],
   paidIntakeFine: ['Zbývá poslední krok, bez něj nemůžeme připravit žádanku ani podklady pro lékaře.',
-    'One last step is left. Without it we cannot prepare the lab request form or the records for the doctor.'],
-  manageLinkBtn: ['Přesunout nebo zrušit termín', 'Reschedule or cancel the slot'],
+    'One last step is left. Without it we cannot prepare the lab request form or the records for the doctor.',
+    'Остался последний шаг, без него мы не сможем подготовить направление на анализы и данные для врача.'],
+  manageLinkBtn: ['Přesunout nebo zrušit termín', 'Reschedule or cancel the slot',
+    'Перенести или отменить запись'],
 
   /* ── výběr formy a druhu ── */
-  examPanelTitle: ['Posouzení terapie', 'Therapy assessment'],
-  ariaExamForm: ['Forma vyšetření', 'Format of the examination'],
-  optOnline: ['Online', 'Online'],
-  optInPerson: ['Osobně v Praze', 'In person in Prague'],
+  examPanelTitle: ['Posouzení terapie', 'Therapy assessment',
+    'Подходит ли вам терапия'],
+  ariaExamForm: ['Forma vyšetření', 'Format of the examination',
+    'Формат осмотра'],
+  optOnline: ['Online', 'Online',
+    'Онлайн'],
+  optInPerson: ['Osobně v Praze', 'In person in Prague',
+    'Лично в Праге'],
   examPickForm: ['Vyberte formu vyšetření a ukážu Vám volné termíny.',
-    'Choose the format of the examination and I will show you the available slots.'],
+    'Choose the format of the examination and I will show you the available slots.',
+    'Выберите формат осмотра, и появится свободное время.'],
   /* Krok zpátky z vyšetření na konzultaci. Dole v panelu visí od 26. 11. 2026
      věta pro toho, kdo si konzultaci sám přeskočil; kolečko pod ní je pro
      každého, protože formulář je dlouhý a kdo si to rozmyslí, hledá cestu
      zpátky. Popisek nese jen čtečka a bublina. Marcel 2. 12. 2026. */
-  backStepAria: ['Zpět na vstupní konzultaci', 'Back to the initial consultation'],
-  backToConsultAsk: ['Raději si to nejdřív projdeme? ', 'Would you rather go through it with us first? '],
-  backToConsultLink: ['Zpět na vstupní konzultaci ›', 'Back to the initial consultation ›'],
-  consultPanelTitle: ['Vstupní konzultace', 'Initial consultation'],
+  backStepAria: ['Zpět na vstupní konzultaci', 'Back to the initial consultation',
+    'Назад к вводной консультации'],
+  backToConsultAsk: ['Raději si to nejdřív projdeme? ', 'Would you rather go through it with us first? ',
+    'Хотите сначала всё обсудить? '],
+  backToConsultLink: ['Zpět na vstupní konzultaci ›', 'Back to the initial consultation ›',
+    'Назад к вводной консультации ›'],
+  consultPanelTitle: ['Vstupní konzultace', 'Initial consultation',
+    'Вводная консультация'],
   consultPickForm: ['Vyberte si podobu konzultace a ukážu Vám, jak dál.',
-    'Choose the form of consultation and I will show you what happens next.'],
-  ariaConsultForm: ['Podoba konzultace', 'Form of consultation'],
+    'Choose the form of consultation and I will show you what happens next.',
+    'Выберите формат консультации, и мы покажем, что дальше.'],
+  ariaConsultForm: ['Podoba konzultace', 'Form of consultation',
+    'Формат консультации'],
   advisorSoonTitleAttr: ['Zatím jen k nahlédnutí, objednat ho ještě nejde',
-    'Something to read about for now; booking is not open yet'],
-  soonBadge: ['připravujeme', 'coming soon'],
-  optCoordOnline: ['Konzultant online', 'Coordinator online'],
-  optCoordPrague: ['Konzultant v Praze', 'Coordinator in Prague'],
-  skipHead: ['Už máte jasno a konzultaci nepotřebujete?', 'Already decided and do not need a consultation?'],
+    'Something to read about for now; booking is not open yet',
+    'Пока только для ознакомления, заказать ещё нельзя'],
+  soonBadge: ['připravujeme', 'coming soon',
+    'скоро'],
+  optCoordOnline: ['Konzultant online', 'Coordinator online',
+    'Координатор онлайн'],
+  optCoordPrague: ['Konzultant v Praze', 'Coordinator in Prague',
+    'Координатор в Праге'],
+  skipHead: ['Už máte jasno a konzultaci nepotřebujete?', 'Already decided and do not need a consultation?',
+    'Уже всё решили и консультация не нужна?'],
   skipBtn: [
     () => 'Objednejte se rovnou k lékaři za ' + money(CFG.examPrice),
-    () => 'Book the doctor straight away for ' + money(CFG.examPrice)
+    () => 'Book the doctor straight away for ' + money(CFG.examPrice),
+    () => 'Записаться сразу к врачу за ' + money(CFG.examPrice)
   ],
   skipFine: [
     'Vstupní konzultaci tím přeskočíte. Budeme ale potřebovat celý dotazník včetně rodného čísla, bez něj laboratoř žádanku na odběr nevystaví.',
-    'You will skip the initial consultation. We will still need the full questionnaire, including your Czech personal identification number (rodné číslo); without it the laboratory will not issue the lab request form.'
+    'You will skip the initial consultation. We will still need the full questionnaire, including your Czech personal identification number (rodné číslo); without it the laboratory will not issue the lab request form.',
+    'Вводную консультацию вы при этом пропускаете. Но нам понадобится вся анкета, включая чешский личный номер (rodné číslo): без него лаборатория не оформит направление на анализы.'
   ],
 
   /* ── cena ── */
-  unitMinutes: [n => n + ' minut', n => n + ' minutes'],
+  unitMinutes: [n => n + ' minut', n => n + ' minutes',
+    n => n + ' ' + ruTvar(n, 'минута', 'минуты', 'минут')],
   examPriceNote: ['Zahrnuje odběr krve v Synlabu i lékařské vyšetření. Osvobozeno od DPH.',
-    'Covers the blood draw at Synlab and the medical examination. Exempt from VAT.'],
-  advisorNow: ['hned teď', 'right away'],
-  deductNote: ['Rezervace platí po uhrazení.', 'The booking is valid once it is paid.'],
+    'Covers the blood draw at Synlab and the medical examination. Exempt from VAT.',
+    'Включает забор крови в Synlab и врачебный осмотр. Не облагается НДС.'],
+  advisorNow: ['hned teď', 'right away',
+    'прямо сейчас'],
+  deductNote: ['Rezervace platí po uhrazení.', 'The booking is valid once it is paid.',
+    'Запись действительна после оплаты.'],
 
   /* ── konzultace s koordinátorem ── */
   coordBlock: [
@@ -819,7 +926,14 @@ const T = {
     <p>You can ask about anything you like, and we add what the doctor needs to know before the examination.
       Whether the therapy is suitable is always the doctor’s decision.</p>
     <p>At the end of the consultation we book you in for the <b>medical examination</b> and send you a
-      <b>lab request form for your blood draw</b> together with your client documentation.</p>`
+      <b>lab request form for your blood draw</b> together with your client documentation.</p>`,
+    () => `<p><b>Что мы обсудим на консультации.</b> ${CFG.duration} ${ruTvar(CFG.duration, 'минута', 'минуты', 'минут')} с координатором
+      лечения, который специализируется на снижении веса и здоровом образе жизни, онлайн или лично в Праге.
+      Подробно разберём, как проходит терапия, и программы лечения.</p>
+    <p>Вы сможете спросить обо всём, что вас интересует, а мы дополним то, что врачу нужно знать до осмотра.
+      Подходит ли вам терапия, всегда решает врач.</p>
+    <p>В конце консультации мы запишем вас на <b>врачебный осмотр</b> и пришлём
+      <b>направление на анализы крови</b> и пакет документов.</p>`
   ],
 
   /* ── AI konzultant ── */
@@ -835,11 +949,18 @@ const T = {
     <p>It is a <b>full replacement</b> for the live coordinator. You cover the same ground at the same level and you can ask anything you would ask in person. It is prepared for almost everything.</p>
     <p>The only difference is that you do not wait for a free slot. Whether the therapy is suitable is still always the doctor’s decision.</p>
     <p><b>The consultation does not end with talking.</b> What follows is the same as after a consultation with a live coordinator. It books you in for the <b>medical examination</b> and we send you a <b>lab request form for your blood draw</b>. You also receive client documentation from him, put together from what the two of you agree during the consultation.</p>
+`,
+    () => `<p><b>Не судите по названию. Общих ответов здесь не будет.</b> С вами говорит ${esc(CFG.advisorName)}, очень умный цифровой двойник нашего настоящего консультанта. Консультант сам обучил его на своём опыте и консультациях с клиентами.</p>
+    <p>Консультация длится примерно 30 минут, и она <b>индивидуальная</b>: в ней используются ваши реальные данные из e-скрининга, и на их основе вы получите конкретное предложение программы лечения вместе с ценой. Поэтому она и платная. Она начинается сразу после оплаты и доступна ${ruHodin(CFG.advisorHours)}, так что если вы сейчас спешите, ничего страшного: за это время к ней можно вернуться и пройти её ещё раз.</p>
+    <p>При этом она <b>полноценно заменяет</b> консультацию с живым координатором. Вы разберёте то же самое и на том же уровне и сможете спросить обо всём, о чём спросили бы при личной встрече. ${esc(CFG.advisorName)} готов почти ко всему.</p>
+    <p>Разница только в том, что не нужно ждать свободного времени. А подходит ли вам терапия, всегда решает врач.</p>
+    <p><b>Разговором консультация не заканчивается.</b> В конце вас ждёт то же, что и после консультации с живым координатором. ${esc(CFG.advisorName)} запишет вас на <b>врачебный осмотр</b>, а мы пришлём <b>направление на анализы крови</b>. Кроме того, вы получите пакет документов, составленный по тому, о чём вы договоритесь во время консультации.</p>
 `
   ],
   advisorNeedScreening: [
     () => `<p class="fine">Konzultace navazuje na vyplněný e-screening: ${esc(CFG.advisorName)} mluví o Vašich konkrétních číslech. Vyplňte ho prosím nejdřív, nebo si vyberte konzultanta.</p>`,
-    () => `<p class="fine">The consultation builds on a completed e-screening: ${esc(CFG.advisorName)} talks about your own numbers. Please complete the e-screening first, or choose a live coordinator instead.</p>`
+    () => `<p class="fine">The consultation builds on a completed e-screening: ${esc(CFG.advisorName)} talks about your own numbers. Please complete the e-screening first, or choose a live coordinator instead.</p>`,
+    () => `<p class="fine">Для этой консультации нужен заполненный e-скрининг: ${esc(CFG.advisorName)} говорит о ваших конкретных показателях. Сначала заполните его, пожалуйста, или выберите консультацию с координатором.</p>`
   ],
   advisorSoonNote: [
     () => `<b>${esc(CFG.advisorName)} se ještě dolaďuje</b>, objednat si ho zatím nejde,
@@ -847,132 +968,191 @@ const T = {
     konzultací živý koordinátor péče; stačí si výš vybrat online nebo osobně v Praze.`,
     () => `<b>${esc(CFG.advisorName)} is still being fine-tuned</b> and cannot be booked yet, but we wanted you
     to know in advance what to expect from him. Until we launch him, a live care coordinator will take you
-    through the initial consultation; just choose online or in person in Prague above.`
+    through the initial consultation; just choose online or in person in Prague above.`,
+    () => `<b>${esc(CFG.advisorName)} ещё дорабатывается</b>, и заказать консультацию с ним пока нельзя,
+    но мы хотели, чтобы вы заранее знали, чего от него ждать. Пока мы его не запустили, вводную консультацию
+    с вами проведёт живой координатор лечения; просто выберите выше онлайн или лично в Праге.`
   ],
 
   /* ── termíny ── */
-  slotsLoading: ['Hledám volné termíny v kalendáři…', 'Looking for available slots in the calendar…'],
+  slotsLoading: ['Hledám volné termíny v kalendáři…', 'Looking for available slots in the calendar…',
+    'Ищем свободное время в календаре…'],
   slotsEmpty: [
     () => `<b style="color:var(--ink)">Volné termíny jsou právě vyčerpané.</b> Zavolejte nám na ${esc(tel(CFG.phone))} nebo napište na <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a> a termín Vám najdeme a rezervujeme po telefonu.`,
-    () => `<b style="color:var(--ink)">All slots are taken at the moment.</b> Call us on ${esc(tel(CFG.phone))} or write to <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a> and we will find a slot for you and book it over the phone.`
+    () => `<b style="color:var(--ink)">All slots are taken at the moment.</b> Call us on ${esc(tel(CFG.phone))} or write to <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a> and we will find a slot for you and book it over the phone.`,
+    () => `<b style="color:var(--ink)">Свободного времени сейчас нет.</b> Позвоните нам по номеру ${esc(tel(CFG.phone))} или напишите на <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a>, мы найдём для вас время и запишем вас по телефону.`
   ],
-  ariaDay: ['Den', 'Day'],
-  ariaTime: ['Čas', 'Time'],
+  ariaDay: ['Den', 'Day',
+    'День'],
+  ariaTime: ['Čas', 'Time',
+    'Время'],
 
   /* ── formulář ── */
   pickedAdvisor: [
     () => `Konzultace s <b>${esc(CFG.advisorWith)}</b> za <b>${money(CFG.advisorPrice)}</b>, bez čekání na termín`,
-    () => `A consultation with <b>${esc(CFG.advisorName)}</b> for <b>${money(CFG.advisorPrice)}</b>, with no waiting for a slot`
+    () => `A consultation with <b>${esc(CFG.advisorName)}</b> for <b>${money(CFG.advisorPrice)}</b>, with no waiting for a slot`,
+    () => `Консультация с <b>${esc(CFG.advisorName)}</b> за <b>${money(CFG.advisorPrice)}</b>, без ожидания свободного времени`
   ],
   pickedSlot: [
     d => `Vybráno: <b>${DOW[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}.</b> v <b>${hhmm(d)}</b>`,
-    d => `Selected: <b>${DOW_EN[d.getDay()]} ${d.getDate()} ${MON_EN[d.getMonth()]}</b> at <b>${hhmm(d)}</b>`
+    d => `Selected: <b>${DOW_EN[d.getDay()]} ${d.getDate()} ${MON_EN[d.getMonth()]}</b> at <b>${hhmm(d)}</b>`,
+    d => `Вы выбрали: <b>${dateLong(d)}</b>, <b>${hhmm(d)}</b>`
   ],
   pickTimeFirst: ['Vyberte si čas výše a pak rezervaci potvrďte.',
-    'Choose a time above and then confirm your booking.'],
+    'Choose a time above and then confirm your booking.',
+    'Выберите время выше, а затем подтвердите запись.'],
   /* Jméno a příjmení zvlášť. Z jednoho pole se nedá spolehlivě poznat, kde
      končí jméno a začíná příjmení, a potřebujeme to vědět na doklad, do názvu
      složky i do kalendáře. Zadání Marcela 30. 12. 2026. */
-  lblFirstName: ['Jméno', 'First name'],
-  lblSurname: ['Příjmení', 'Surname'],
+  lblFirstName: ['Jméno', 'First name',
+    'Имя'],
+  lblSurname: ['Příjmení', 'Surname',
+    'Фамилия'],
   /* Jméno z tohohle políčka jde na žádanku do laboratoře, na doklad i do
      smlouvy. Bez háčků a čárek se neshoduje s průkazem a na recepci
      laboratoře to dělá potíže. Zadání Marcela 7. 12. 2026. */
   nameFine: ['Pište ho prosím s háčky a čárkami, přesně tak, jak ho máte v průkazu. Vystavuje se z něj žádanka do laboratoře i Vaše dokumenty.',
-    'Please write it exactly as it appears on your ID, accents included. It is used for the lab request form and for your documents.'],
-  lblEmail: ['E-mail', 'Email'],
-  lblPhone: ['Telefon', 'Phone'],
-  lblStreet: ['Ulice a číslo popisné', 'Street and house number'],
-  lblCity: ['Město', 'Town or city'],
-  lblZip: ['PSČ', 'Postcode'],
+    'Please write it exactly as it appears on your ID, accents included. It is used for the lab request form and for your documents.',
+    'Напишите, пожалуйста, имя и фамилию латиницей, точно так, как в вашем документе, со всеми знаками над буквами. По ним оформляют направление в лабораторию и ваши документы.'],
+  lblEmail: ['E-mail', 'Email',
+    'E-mail'],
+  lblPhone: ['Telefon', 'Phone',
+    'Телефон'],
+  lblStreet: ['Ulice a číslo popisné', 'Street and house number',
+    'Улица и номер дома'],
+  lblCity: ['Město', 'Town or city',
+    'Город'],
+  lblZip: ['PSČ', 'Postcode',
+    'Почтовый индекс'],
   formFineAdvisor: ['Adresu potřebujeme na daňový doklad, e-mail na odkaz ke konzultaci.',
-    'We need your address for the receipt and your email for the consultation link.'],
+    'We need your address for the receipt and your email for the consultation link.',
+    'Адрес нужен для документа об оплате, e-mail для ссылки на консультацию.'],
   formFineSlot: [
     () => 'Telefon potřebujeme na SMS připomínku 24 hodin před ' + (isExam() ? 'vyšetřením' : 'konzultací') +
       ', adresu na daňový doklad.',
     () => 'We need your phone number for the SMS reminder 24 hours before the ' +
-      (isExam() ? 'examination' : 'consultation') + ', and your address for the receipt.'
+      (isExam() ? 'examination' : 'consultation') + ', and your address for the receipt.',
+    () => (isExam()
+      ? 'Телефон нужен для SMS с напоминанием за 24 часа до осмотра, адрес для документа об оплате.'
+      : 'Телефон нужен для SMS с напоминанием за 24 часа до консультации, адрес для документа об оплате.')
   ],
   consentBook: [
     () => `Souhlasím se zpracováním uvedených údajů za účelem rezervace ${isExam() ? 'vyšetření' : 'konzultace'} a s tím, aby mě Aeternum Clinic v této věci kontaktovala. Více v <a href="${CFG.gdprUrl}" target="_blank" rel="noopener" style="color:var(--ink)">zásadách zpracování osobních údajů</a>.`,
-    () => `I agree to the processing of the details given above in order to book the ${isExam() ? 'examination' : 'consultation'}, and to Aeternum Clinic contacting me about it. More in the <a href="${CFG.gdprUrl}" target="_blank" rel="noopener" style="color:var(--ink)">personal data protection policy</a>.`
+    () => `I agree to the processing of the details given above in order to book the ${isExam() ? 'examination' : 'consultation'}, and to Aeternum Clinic contacting me about it. More in the <a href="${CFG.gdprUrl}" target="_blank" rel="noopener" style="color:var(--ink)">personal data protection policy</a>.`,
+    () => `Я даю согласие на обработку указанных данных для записи на ${isExam() ? 'осмотр' : 'консультацию'} и на то, чтобы Aeternum Clinic связывалась со мной по этому поводу. Подробнее в <a href="${CFG.gdprUrl}" target="_blank" rel="noopener" style="color:var(--ink)">правилах обработки персональных данных</a> (документ на чешском языке).`
   ],
   consentNowAdvisor: [
     'Chci konzultaci spustit hned po zaplacení. Beru na vědomí, že jakmile proběhne, peníze se už nevrací.',
-    'I want the consultation to start as soon as I have paid. I understand that once it has taken place, the fee is not refundable.'
+    'I want the consultation to start as soon as I have paid. I understand that once it has taken place, the fee is not refundable.',
+    'Я хочу начать консультацию сразу после оплаты. Мне известно, что после проведённой консультации деньги не возвращаются.'
   ],
   consentNowExam: [
     'Chci, aby vyšetření proběhlo ve vybraném termínu. Beru na vědomí, že jakmile proběhne, peníze se už nevrací, a to ani když lékař terapii nedoporučí: zaplacené jsou krevní testy a posouzení lékařem, ne jejich výsledek.',
-    'I want the examination to take place in the slot I have chosen. I understand that once it has taken place, the fee is not refundable, not even if the doctor does not recommend the therapy: what I am paying for is the blood tests and the doctor’s assessment, not their outcome.'
+    'I want the examination to take place in the slot I have chosen. I understand that once it has taken place, the fee is not refundable, not even if the doctor does not recommend the therapy: what I am paying for is the blood tests and the doctor’s assessment, not their outcome.',
+    'Я хочу, чтобы осмотр прошёл в выбранное время. Мне известно, что после проведённого осмотра деньги не возвращаются, даже если врач не порекомендует терапию: оплачиваются анализы крови и заключение врача, а не их результат.'
   ],
   consentNowConsult: [
     'Chci, aby konzultace proběhla ve vybraném termínu. Beru na vědomí, že jakmile proběhne, peníze se už nevrací.',
-    'I want the consultation to take place in the slot I have chosen. I understand that once it has taken place, the fee is not refundable.'
+    'I want the consultation to take place in the slot I have chosen. I understand that once it has taken place, the fee is not refundable.',
+    'Я хочу, чтобы консультация прошла в выбранное время. Мне известно, что после проведённой консультации деньги не возвращаются.'
   ],
   consentTerms: [
     () => `Přečetl(a) jsem si <a href="${esc(podminkyUrl())}" target="_blank" rel="noopener" style="color:var(--ink)">obchodní podmínky</a> a souhlasím s nimi.`,
-    () => `I have read the <a href="${esc(podminkyUrl())}" target="_blank" rel="noopener" style="color:var(--ink)">terms and conditions</a> and I agree to them.`
+    () => `I have read the <a href="${esc(podminkyUrl())}" target="_blank" rel="noopener" style="color:var(--ink)">terms and conditions</a> and I agree to them.`,
+    () => `Подтверждаю ознакомление с <a href="${esc(podminkyUrl())}" target="_blank" rel="noopener" style="color:var(--ink)">условиями предоставления услуг</a> (документ на чешском языке) и принимаю их.`
   ],
-  bookBtnAdvisor: [() => 'Objednat za ' + money(CFG.advisorPrice), () => 'Book for ' + money(CFG.advisorPrice)],
-  bookBtnSlot: ['Rezervovat termín', 'Book the slot'],
+  bookBtnAdvisor: [() => 'Objednat za ' + money(CFG.advisorPrice), () => 'Book for ' + money(CFG.advisorPrice),
+    () => 'Заказать за ' + money(CFG.advisorPrice)],
+  bookBtnSlot: ['Rezervovat termín', 'Book the slot',
+    'Забронировать время'],
 
   /* ── údaje pro laboratoř ── */
-  labSecTitle: ['Údaje pro laboratoř', 'Details for the laboratory'],
+  labSecTitle: ['Údaje pro laboratoř', 'Details for the laboratory',
+    'Данные для лаборатории'],
   labSecFine: [
     'Bez nich laboratoř žádanku na odběr nevystaví. Rodné číslo posíláme jen jí, v e-mailech ho nikdy neuvádíme, a když rezervaci nezaplatíte, smažeme ho.',
-    'Without them the laboratory will not issue the lab request form. We pass your personal identification number to the laboratory only, we never put it in an email, and if you do not pay for the booking we delete it.'
+    'Without them the laboratory will not issue the lab request form. We pass your personal identification number to the laboratory only, we never put it in an email, and if you do not pay for the booking we delete it.',
+    'Без них лаборатория не оформит направление на анализы. Личный номер мы передаём только ей, никогда не указываем его в письмах, а если вы не оплатите запись, удалим его.'
   ],
-  lblBirthDate: ['Datum narození', 'Date of birth'],
-  lblBirthNumber: ['Rodné číslo', 'Personal identification number (rodné číslo)'],
-  phBirthNumber: ['bez lomítka', 'no slash'],
-  lblHeight: ['Výška (cm)', 'Height (cm)'],
-  lblWeight: ['Váha (kg)', 'Weight (kg)'],
+  lblBirthDate: ['Datum narození', 'Date of birth',
+    'Дата рождения'],
+  lblBirthNumber: ['Rodné číslo', 'Personal identification number (rodné číslo)',
+    'Чешский личный номер (rodné číslo)'],
+  phBirthNumber: ['bez lomítka', 'no slash',
+    'без косой черты'],
+  lblHeight: ['Výška (cm)', 'Height (cm)',
+    'Рост (см)'],
+  lblWeight: ['Váha (kg)', 'Weight (kg)',
+    'Вес (кг)'],
   consentLab: [
     'Souhlasím, aby Aeternum Clinic předala tyto údaje smluvní laboratoři za účelem objednání odběru a provedení vyšetření.',
-    'I agree to Aeternum Clinic passing these details to its contracted laboratory in order to arrange the blood draw and carry out the tests.'
+    'I agree to Aeternum Clinic passing these details to its contracted laboratory in order to arrange the blood draw and carry out the tests.',
+    'Я даю согласие на то, чтобы Aeternum Clinic передала эти данные лаборатории, с которой у неё есть договор, для записи на забор крови и проведения анализов.'
   ],
-  errBirthDate: ['Vyplňte prosím datum narození.', 'Please fill in your date of birth.'],
+  errBirthDate: ['Vyplňte prosím datum narození.', 'Please fill in your date of birth.',
+    'Укажите, пожалуйста, дату рождения.'],
   errBirthNumber: ['Rodné číslo zadejte jako devět nebo deset číslic, bez lomítka a bez mezer.',
-    'Enter your personal identification number as nine or ten digits, without a slash and without spaces.'],
-  errHeight: ['Vyplňte prosím výšku v centimetrech.', 'Please fill in your height in centimetres.'],
-  errWeight: ['Vyplňte prosím váhu v kilogramech.', 'Please fill in your weight in kilograms.'],
+    'Enter your personal identification number as nine or ten digits, without a slash and without spaces.',
+    'Введите личный номер: девять или десять цифр, без косой черты и без пробелов.'],
+  errHeight: ['Vyplňte prosím výšku v centimetrech.', 'Please fill in your height in centimetres.',
+    'Укажите, пожалуйста, рост в сантиметрах.'],
+  errWeight: ['Vyplňte prosím váhu v kilogramech.', 'Please fill in your weight in kilograms.',
+    'Укажите, пожалуйста, вес в килограммах.'],
   errNoLabConsent: ['Bez souhlasu údaje laboratoři předat nemůžeme.',
-    'Without your consent we cannot pass the details to the laboratory.'],
+    'Without your consent we cannot pass the details to the laboratory.',
+    'Без вашего согласия мы не можем передать данные лаборатории.'],
 
   /* ── lhůta na přesun a zrušení ── */
   lhutaForfeits: [
     n => `Termín si můžete přesunout nebo zrušit sami a zdarma, až do ${n} hodin před začátkem. Později už to nejde a uhrazená částka propadá.`,
-    n => `You can reschedule or cancel the slot yourself, free of charge, up to ${n} hours before it starts. After that it is no longer possible and the amount paid is forfeited.`
+    n => `You can reschedule or cancel the slot yourself, free of charge, up to ${n} hours before it starts. After that it is no longer possible and the amount paid is forfeited.`,
+    n => `Вы можете самостоятельно и бесплатно перенести или отменить запись не позднее чем за ${ruHodin(n)} до начала. Позже это уже невозможно, и оплаченная сумма пропадает.`
   ],
   lhutaMoved: [
     n => `Termín si můžete přesunout nebo zrušit sami až do ${n} hodin před začátkem, později nám napište a posuneme ho. Uhrazená částka propadá jen tehdy, když se bez omluvy nedostavíte.`,
-    n => `You can reschedule or cancel the slot yourself up to ${n} hours before it starts; after that, write to us and we will move it. The amount paid is forfeited only if you do not turn up and do not let us know.`
+    n => `You can reschedule or cancel the slot yourself up to ${n} hours before it starts; after that, write to us and we will move it. The amount paid is forfeited only if you do not turn up and do not let us know.`,
+    n => `Вы можете самостоятельно перенести или отменить запись не позднее чем за ${ruHodin(n)} до начала. Если времени осталось меньше, напишите нам, и мы её перенесём. Оплаченная сумма пропадает, только если вы не придёте без предупреждения.`
   ],
 
   /* ── jak dlouho termín držíme ── */
-  holdSomeHours: ['několik hodin', 'for a few hours'],
-  holdUntilToday: [t => 'do ' + t, t => 'until ' + t],
-  holdUntilTomorrow: [t => 'do zítřka do ' + t, t => 'until ' + t + ' tomorrow'],
+  holdSomeHours: ['několik hodin', 'for a few hours',
+    'несколько часов'],
+  holdUntilToday: [t => 'do ' + t, t => 'until ' + t,
+    t => 'до ' + t],
+  holdUntilTomorrow: [t => 'do zítřka do ' + t, t => 'until ' + t + ' tomorrow',
+    t => 'до завтра, до ' + t],
 
   /* ── platba ── */
-  payEyebrow: ['Zbývá zaplatit', 'Still to pay'],
-  payTitleAdvisor: ['Konzultaci spustíte po zaplacení', 'The consultation starts once you have paid'],
-  payTitleSlot: ['Termín držíme pro Vás', 'We are holding the slot for you'],
-  summConsultation: ['Konzultace', 'Consultation'],
-  summSlot: ['Termín', 'Slot'],
-  summForm: ['Forma', 'Format'],
-  summOnline: ['Online', 'Online'],
-  summInPerson: ['Osobně', 'In person'],
-  summAmount: ['Částka', 'Amount'],
+  payEyebrow: ['Zbývá zaplatit', 'Still to pay',
+    'Осталось оплатить'],
+  payTitleAdvisor: ['Konzultaci spustíte po zaplacení', 'The consultation starts once you have paid',
+    'Консультация начнётся после оплаты'],
+  payTitleSlot: ['Termín držíme pro Vás', 'We are holding the slot for you',
+    'Время за вами'],
+  summConsultation: ['Konzultace', 'Consultation',
+    'Консультация'],
+  summSlot: ['Termín', 'Slot',
+    'Время'],
+  summForm: ['Forma', 'Format',
+    'Формат'],
+  summOnline: ['Online', 'Online',
+    'Онлайн'],
+  summInPerson: ['Osobně', 'In person',
+    'Лично'],
+  summAmount: ['Částka', 'Amount',
+    'Сумма'],
   holdNoteAdvisor: [
     () => `Po zaplacení prosím nezavírejte toto okno, odkaz ke konzultaci se otevře rovnou tady a zároveň Vám přijde e-mailem. Platí ${CFG.advisorHours} hodin, takže nic nespěchá.`,
-    () => `Please do not close this window after paying. The consultation link opens right here and also arrives by email. It stays valid for ${CFG.advisorHours} hours, so there is no hurry.`
+    () => `Please do not close this window after paying. The consultation link opens right here and also arrives by email. It stays valid for ${CFG.advisorHours} hours, so there is no hurry.`,
+    () => `После оплаты, пожалуйста, не закрывайте это окно: ссылка на консультацию откроется прямо здесь и одновременно придёт на e-mail. Она действует ${ruHodin(CFG.advisorHours)}, так что спешить некуда.`
   ],
   holdNoteSlot: [
     x => `Po zaplacení prosím nezavírejte toto okno, čeká na Vás ještě krátký vstupní dotazník. Termín Vám držíme ${x}. Jakmile platba dorazí, pošleme Vám potvrzení a pozvánku do kalendáře.`,
-    x => `Please do not close this window after paying; a short intake questionnaire is still waiting for you. We are holding the slot ${x}. As soon as your payment arrives, we will send you a confirmation and a calendar invitation.`
+    x => `Please do not close this window after paying; a short intake questionnaire is still waiting for you. We are holding the slot ${x}. As soon as your payment arrives, we will send you a confirmation and a calendar invitation.`,
+    x => `После оплаты, пожалуйста, не закрывайте это окно: вас ждёт ещё короткая вводная анкета. Мы держим это время для вас ${x}. Как только оплата поступит, мы пришлём вам подтверждение и приглашение в календарь.`
   ],
-  nextupTitle: ['Co se stane po zaplacení', 'What happens after you pay'],
+  nextupTitle: ['Co se stane po zaplacení', 'What happens after you pay',
+    'Что будет после оплаты'],
   nextupList: [
     () => `<li>Nejpozději <b>do 24 hodin</b> Vám e-mailem přijde <b>žádanka na odběr krve</b> a potvrzení termínu.</li>
         <li>Spolu s tím dostanete klientskou dokumentaci: <b>informovaný souhlas</b>
@@ -993,225 +1173,380 @@ const T = {
         <li>If the doctor approves it, they set your dose and issue a prescription. At an in person examination
           you receive the medication from us straight away, right after you sign the agreement; after an online
           examination you receive an electronic prescription (eRecept), which you collect at any pharmacy
-          in Czechia.</li>`
+          in Czechia.</li>`,
+    () => `<li>Не позднее чем <b>через 24 часа</b> вам на e-mail придёт <b>направление на анализы крови</b> и подтверждение записи.</li>
+        <li>Вместе с ним вы получите пакет документов: <b>информированное согласие</b>
+          и <b>проект договора об оказании медицинской помощи</b>. Их подписывают в день врачебного осмотра.</li>
+        <li>С направлением приходите в пункт забора крови Synlab, не позднее чем за два дня до осмотра. Результаты обычно готовы в течение 48 часов.</li>
+        <li>Осмотр длится ${CFG.examDuration} ${ruTvar(CFG.examDuration, 'минуту', 'минуты', 'минут')}. Врач разберёт с вами результаты и оценит, подходит ли вам терапия.</li>
+        <li>Если врач одобрит терапию, он назначит дозировку и выпишет рецепт. При личном осмотре
+          вы получите препарат сразу у нас, как только подпишете договор. После онлайн-осмотра вам сразу придёт
+          электронный рецепт (eRecept), по которому препарат можно получить в любой аптеке в Чехии.</li>`
   ],
-  payChoose: ['Vyberte způsob platby', 'Choose how to pay'],
-  payCardHead: ['Kartou, Apple Pay nebo Google Pay', 'Card, Apple Pay or Google Pay'],
-  payCardTag: ['Rezervace termínu ihned', 'Slot booked immediately'],
-  payCardBtn: ['Zaplatit kartou', 'Pay by card'],
-  payCardRedirect: ['Přesměrováváme…', 'Redirecting…'],
+  payChoose: ['Vyberte způsob platby', 'Choose how to pay',
+    'Выберите способ оплаты'],
+  payCardHead: ['Kartou, Apple Pay nebo Google Pay', 'Card, Apple Pay or Google Pay',
+    'Карта, Apple Pay или Google Pay'],
+  payCardTag: ['Rezervace termínu ihned', 'Slot booked immediately',
+    'Подтверждение сразу'],
+  payCardBtn: ['Zaplatit kartou', 'Pay by card',
+    'Оплатить картой'],
+  payCardRedirect: ['Přesměrováváme…', 'Redirecting…',
+    'Переходим к оплате…'],
   payCardFine: ['Přesměrujeme Vás na zabezpečenou platební bránu Stripe. Po zaplacení je termín okamžitě potvrzený.',
-    'We will take you to the secure Stripe payment gateway. Once you have paid, the slot is confirmed immediately.'],
-  payOr: ['nebo', 'or'],
-  payQrHead: ['Převodem přes QR kód', 'Bank transfer by QR code'],
+    'We will take you to the secure Stripe payment gateway. Once you have paid, the slot is confirmed immediately.',
+    'Вы перейдёте на защищённую страницу оплаты Stripe. Сразу после оплаты запись будет подтверждена.'],
+  payOr: ['nebo', 'or',
+    'или'],
+  payQrHead: ['Převodem přes QR kód', 'Bank transfer by QR code',
+    'Перевод по QR-коду'],
   payQrFine: ['Naskenujte QR kód v bankovní aplikaci. Zvolte možnost okamžité platby. Platbu obdržíme obvykle ihned.',
-    'Scan the QR code in your banking app and choose the instant payment option. We usually receive the payment straight away.'],
-  ariaQr: ['QR platba', 'QR payment'],
-  payAccount: ['Účet', 'Account'],
-  payVs: ['Var. symbol', 'Payment reference'],
-  payWaiting: ['Čekáme na platbu…', 'Waiting for your payment…'],
-  qrFallback: ['QR kód najdete v e-mailu.', 'You will find the QR code in your email.'],
+    'Scan the QR code in your banking app and choose the instant payment option. We usually receive the payment straight away.',
+    'Отсканируйте QR-код в банковском приложении и выберите мгновенный платёж. Обычно деньги приходят сразу.'],
+  ariaQr: ['QR platba', 'QR payment',
+    'Оплата по QR-коду'],
+  payAccount: ['Účet', 'Account',
+    'Счёт'],
+  payVs: ['Var. symbol', 'Payment reference',
+    'Код платежа (VS)'],
+  payWaiting: ['Čekáme na platbu…', 'Waiting for your payment…',
+    'Ждём оплату…'],
+  qrFallback: ['QR kód najdete v e-mailu.', 'You will find the QR code in your email.',
+    'QR-код вы найдёте в письме.'],
 
   /* ── přesun a zrušení ── */
-  btnMoving: ['Přesouváme…', 'Rescheduling…'],
-  btnMove: ['Přesunout termín', 'Reschedule the slot'],
-  btnCancelling: ['Rušíme…', 'Cancelling…'],
-  btnCancelYes: ['Ano, zrušit termín', 'Yes, cancel the slot'],
+  btnMoving: ['Přesouváme…', 'Rescheduling…',
+    'Переносим…'],
+  btnMove: ['Přesunout termín', 'Reschedule the slot',
+    'Перенести запись'],
+  btnCancelling: ['Rušíme…', 'Cancelling…',
+    'Отменяем…'],
+  btnCancelYes: ['Ano, zrušit termín', 'Yes, cancel the slot',
+    'Да, отменить запись'],
   errGenericCall: [
     () => 'Nepodařilo se to. Zkuste to prosím znovu, nebo zavolejte na ' + CFG.phone + '.',
-    () => 'That did not work. Please try again, or call us on ' + CFG.phone + '.'
+    () => 'That did not work. Please try again, or call us on ' + CFG.phone + '.',
+    () => 'Не получилось. Попробуйте, пожалуйста, ещё раз или позвоните нам по номеру ' + tel(CFG.phone) + '.'
   ],
   errGenericBook: [
     () => 'Rezervaci se nepodařilo dokončit. Zkuste to prosím znovu, nebo nám zavolejte na ' + CFG.phone + '.',
-    () => 'The booking could not be completed. Please try again, or call us on ' + CFG.phone + '.'
+    () => 'The booking could not be completed. Please try again, or call us on ' + CFG.phone + '.',
+    () => 'Не удалось завершить запись. Попробуйте, пожалуйста, ещё раз или позвоните нам по номеру ' + tel(CFG.phone) + '.'
   ],
 
   /* ── dokumenty ── */
-  docsTitle: ['Vaše dokumenty', 'Your documents'],
+  docsTitle: ['Vaše dokumenty', 'Your documents',
+    'Ваши документы'],
   docsFine: ['K nahlédnutí kdykoli. Podepisuje se až na klinice.',
-    'Available to read at any time. They are signed at the clinic.'],
+    'Available to read at any time. They are signed at the clinic.',
+    'Их можно открыть в любое время. Подписывают их только в день врачебного осмотра.'],
 
   /* ── vstupní dotazník ── */
-  thanks: ['Děkujeme', 'Thank you'],
-  labDoneTitle: ['Údaje máme', 'We have your details'],
+  thanks: ['Děkujeme', 'Thank you',
+    'Спасибо'],
+  labDoneTitle: ['Údaje máme', 'We have your details',
+    'Мы получили ваши данные'],
   labDoneLead: ['Žádanku na odběr Vám pošleme po vstupní konzultaci a uhrazení vstupního screeningu.',
-    'We will send you the lab request form after the initial consultation, once the initial screening has been paid for.'],
-  labDoneShowSlot: ['Zobrazit termín konzultace', 'Show the consultation slot'],
-  labDoneClose: ['Děkujeme, toto okno už můžete zavřít.', 'Thank you. You can close this window now.'],
-  intakeEyebrow: ['Poslední krok', 'Last step'],
-  intakeTitle: ['Vstupní dotazník', 'Intake questionnaire'],
+    'We will send you the lab request form after the initial consultation, once the initial screening has been paid for.',
+    'Направление на анализы мы пришлём после вводной консультации и оплаты первичного скрининга.'],
+  labDoneShowSlot: ['Zobrazit termín konzultace', 'Show the consultation slot',
+    'Показать время консультации'],
+  labDoneClose: ['Děkujeme, toto okno už můžete zavřít.', 'Thank you. You can close this window now.',
+    'Спасибо, это окно уже можно закрыть.'],
+  intakeEyebrow: ['Poslední krok', 'Last step',
+    'Последний шаг'],
+  intakeTitle: ['Vstupní dotazník', 'Intake questionnaire',
+    'Вводная анкета'],
   intakeLead: ['Vyplňte ho prosím hned teď, laboratoř z něj vystaví žádanku a lékař podle něj připraví Váš protokol.',
-    'Please fill it in now. The laboratory issues the lab request form from it, and the doctor uses it to prepare your protocol.'],
-  lblIdFirstName: ['Jméno podle průkazu', 'First name as shown on your ID'],
-  lblIdSurname: ['Příjmení podle průkazu', 'Surname as shown on your ID'],
+    'Please fill it in now. The laboratory issues the lab request form from it, and the doctor uses it to prepare your protocol.',
+    'Заполните её, пожалуйста, прямо сейчас: по ней лаборатория оформит направление на анализы, а врач подготовит ваш протокол.'],
+  lblIdFirstName: ['Jméno podle průkazu', 'First name as shown on your ID',
+    'Имя, как в документе'],
+  lblIdSurname: ['Příjmení podle průkazu', 'Surname as shown on your ID',
+    'Фамилия, как в документе'],
   lblInsurance: ['Zdravotní pojišťovna nebo její kód (nepovinné)',
-    'Czech public health insurer or its code (optional)'],
-  secHealthMin: ['Zdravotní minimum pro lékaře', 'Essential health details for the doctor'],
-  secExtra: ['Doplňující údaje pro lékaře', 'Further details for the doctor'],
-  labSendBtn: ['Odeslat údaje', 'Send the details'],
+    'Czech public health insurer or its code (optional)',
+    'Медицинская страховая компания в Чехии или её код (необязательно)'],
+  secHealthMin: ['Zdravotní minimum pro lékaře', 'Essential health details for the doctor',
+    'Главное о здоровье для врача'],
+  secExtra: ['Doplňující údaje pro lékaře', 'Further details for the doctor',
+    'Дополнительные данные для врача'],
+  labSendBtn: ['Odeslat údaje', 'Send the details',
+    'Отправить данные'],
   labRcFine: ['Rodné číslo posíláme jen laboratoři. V e-mailech ho nikdy neuvádíme.',
-    'We pass your personal identification number to the laboratory only. We never put it in an email.'],
-  errIdFirstName: ['Vyplňte prosím jméno podle průkazu.', 'Please fill in your first name as shown on your ID.'],
-  errIdSurname: ['Vyplňte prosím příjmení podle průkazu.', 'Please fill in your surname as shown on your ID.'],
-  errBirthDateShort: ['Vyplňte datum narození.', 'Please fill in your date of birth.'],
+    'We pass your personal identification number to the laboratory only. We never put it in an email.',
+    'Личный номер мы передаём только лаборатории. В письмах мы его никогда не указываем.'],
+  errIdFirstName: ['Vyplňte prosím jméno podle průkazu.', 'Please fill in your first name as shown on your ID.',
+    'Укажите, пожалуйста, имя, как в документе.'],
+  errIdSurname: ['Vyplňte prosím příjmení podle průkazu.', 'Please fill in your surname as shown on your ID.',
+    'Укажите, пожалуйста, фамилию, как в документе.'],
+  errBirthDateShort: ['Vyplňte datum narození.', 'Please fill in your date of birth.',
+    'Укажите дату рождения.'],
   errAddressFull: ['Vyplňte prosím celou adresu včetně PSČ.',
-    'Please fill in your full address including the postcode.'],
-  errFillIn: [l => 'Vyplňte prosím: ' + l, l => 'Please fill in: ' + l],
-  btnSend: ['Odeslat', 'Send'],
-  btnSending: ['Odesíláme…', 'Sending…'],
+    'Please fill in your full address including the postcode.',
+    'Укажите, пожалуйста, полный адрес с почтовым индексом.'],
+  errFillIn: [l => 'Vyplňte prosím: ' + l, l => 'Please fill in: ' + l,
+    l => 'Заполните, пожалуйста, поле «' + l + '»'],
+  btnSend: ['Odeslat', 'Send',
+    'Отправить'],
+  btnSending: ['Odesíláme…', 'Sending…',
+    'Отправляем…'],
 
   /* ── otázky dotazníku ── */
-  qMeds: ['Jaké léky a doplňky pravidelně užíváte?', 'Which medicines and supplements do you take regularly?'],
-  phMeds: ['Žádné / Euthyrox, hořčík', 'None / Euthyrox, magnesium'],
-  qOncology: ['Probíhá u Vás onkologická léčba?', 'Are you currently having cancer treatment?'],
-  phNo: ['Ne', 'No'],
+  qMeds: ['Jaké léky a doplňky pravidelně užíváte?', 'Which medicines and supplements do you take regularly?',
+    'Какие лекарства и добавки вы регулярно принимаете?'],
+  phMeds: ['Žádné / Euthyrox, hořčík', 'None / Euthyrox, magnesium',
+    'Никакие / Euthyrox, магний'],
+  qOncology: ['Probíhá u Vás onkologická léčba?', 'Are you currently having cancer treatment?',
+    'Проходите ли вы сейчас лечение онкологического заболевания?'],
+  phNo: ['Ne', 'No',
+    'Нет'],
   qPregnancy: ['Těhotenství, kojení nebo plán do 6 měsíců?',
-    'Pregnancy, breastfeeding or planning within 6 months?'],
-  qJob: ['Práce a její charakter', 'Your work and what it involves'],
-  phJob: ['Sedavá / aktivní / stresová', 'Sedentary / active / stressful'],
-  qEnergy: ['Úroveň energie 1–10', 'Energy level 1 to 10'],
-  phEnergy: ['6', '6'],
-  qDigestion: ['Zažívací potíže', 'Digestive problems'],
-  phDigestion: ['Nadýmání, zácpa, pálení žáhy…', 'Bloating, constipation, heartburn…'],
-  phDigestion2: ['Nadýmání, zácpa, pálení žáhy… / žádné', 'Bloating, constipation, heartburn… / none'],
-  qGyn: ['Gynekologické či hormonální potíže', 'Gynaecological or hormonal problems'],
-  phGyn: ['PMOS (PCOS), inzulinová rezistence…', 'PCOS, insulin resistance…'],
-  phGyn2: ['PMOS (PCOS), inzulinová rezistence… / žádné', 'PCOS, insulin resistance… / none'],
-  qPastAttempts: ['Dřívější pokusy o hubnutí a výsledek', 'Earlier attempts to lose weight, and the outcome'],
-  phPastAttempts: ['Co jste zkoušel(a) a jak to dopadlo', 'What you tried and how it turned out'],
-  qPastDrugs: ['Užíval(a) jste léky na hubnutí?', 'Have you taken weight loss medication before?'],
-  phPastDrugs: ['Ne / Saxenda, Ozempic…', 'No / Saxenda, Ozempic…'],
+    'Pregnancy, breastfeeding or planning within 6 months?',
+    'Беременность, грудное вскармливание или планы на беременность в ближайшие 6 месяцев?'],
+  qJob: ['Práce a její charakter', 'Your work and what it involves',
+    'Ваша работа и её характер'],
+  phJob: ['Sedavá / aktivní / stresová', 'Sedentary / active / stressful',
+    'Сидячая / активная / напряжённая'],
+  qEnergy: ['Úroveň energie 1–10', 'Energy level 1 to 10',
+    'Уровень энергии от 1 до 10'],
+  phEnergy: ['6', '6',
+    '6'],
+  qDigestion: ['Zažívací potíže', 'Digestive problems',
+    'Проблемы с пищеварением'],
+  phDigestion: ['Nadýmání, zácpa, pálení žáhy…', 'Bloating, constipation, heartburn…',
+    'Вздутие, запоры, изжога…'],
+  phDigestion2: ['Nadýmání, zácpa, pálení žáhy… / žádné', 'Bloating, constipation, heartburn… / none',
+    'Вздутие, запоры, изжога… / нет'],
+  qGyn: ['Gynekologické či hormonální potíže', 'Gynaecological or hormonal problems',
+    'Гинекологические или гормональные проблемы'],
+  phGyn: ['PMOS (PCOS), inzulinová rezistence…', 'PCOS, insulin resistance…',
+    'СПКЯ, инсулинорезистентность…'],
+  phGyn2: ['PMOS (PCOS), inzulinová rezistence… / žádné', 'PCOS, insulin resistance… / none',
+    'СПКЯ, инсулинорезистентность… / нет'],
+  qPastAttempts: ['Dřívější pokusy o hubnutí a výsledek', 'Earlier attempts to lose weight, and the outcome',
+    'Прошлые попытки похудеть и их результат'],
+  phPastAttempts: ['Co jste zkoušel(a) a jak to dopadlo', 'What you tried and how it turned out',
+    'Что вы пробовали и чем это закончилось'],
+  qPastDrugs: ['Užíval(a) jste léky na hubnutí?', 'Have you taken weight loss medication before?',
+    'Принимали ли вы препараты для снижения веса?'],
+  phPastDrugs: ['Ne / Saxenda, Ozempic…', 'No / Saxenda, Ozempic…',
+    'Нет / Saxenda, Ozempic…'],
   qDiet: ['Typický jídelníček: snídaně, oběd, večeře, svačiny, sladké',
-    'A typical day of eating: breakfast, lunch, dinner, snacks, sweet things'],
-  phDiet: ['Klidně upřímně a stručně', 'Be honest, and keep it short'],
-  qWater: ['Kolik čisté vody denně', 'How much plain water a day'],
-  phWater: ['1,5 l', '1.5 l'],
-  qAlcohol: ['Vztah k alkoholu', 'Your relationship with alcohol'],
-  phAlcohol: ['Nepiji / příležitostně', 'I do not drink / occasionally'],
-  qSmoking: ['Kouření či nikotin', 'Smoking or nicotine'],
-  phSmoking: ['Nekouřím', 'I do not smoke'],
-  qLimits: ['Pohybová omezení', 'Limits on physical activity'],
-  phLimits: ['Ne / bolesti zad, kolena', 'None / back pain, knees'],
-  qMotivation: ['Co je Vaše hlavní motivace?', 'What is your main motivation?'],
-  phMotivation: ['Proč do toho jdete', 'Why you are doing this'],
+    'A typical day of eating: breakfast, lunch, dinner, snacks, sweet things',
+    'Обычное меню на день: завтрак, обед, ужин, перекусы, сладкое'],
+  phDiet: ['Klidně upřímně a stručně', 'Be honest, and keep it short',
+    'Можно коротко, главное честно'],
+  qWater: ['Kolik čisté vody denně', 'How much plain water a day',
+    'Сколько чистой воды вы пьёте в день'],
+  phWater: ['1,5 l', '1.5 l',
+    '1,5 л'],
+  qAlcohol: ['Vztah k alkoholu', 'Your relationship with alcohol',
+    'Как у вас с алкоголем'],
+  phAlcohol: ['Nepiji / příležitostně', 'I do not drink / occasionally',
+    'Не пью / изредка'],
+  qSmoking: ['Kouření či nikotin', 'Smoking or nicotine',
+    'Курение или никотин'],
+  phSmoking: ['Nekouřím', 'I do not smoke',
+    'Не курю'],
+  qLimits: ['Pohybová omezení', 'Limits on physical activity',
+    'Ограничения в физической активности'],
+  phLimits: ['Ne / bolesti zad, kolena', 'None / back pain, knees',
+    'Нет / боль в спине, в коленях'],
+  qMotivation: ['Co je Vaše hlavní motivace?', 'What is your main motivation?',
+    'Что для вас главная мотивация?'],
+  phMotivation: ['Proč do toho jdete', 'Why you are doing this',
+    'Почему вы решили этим заняться'],
   qReadiness: ['Jste připraven(a) změnit stravu a pohyb?',
-    'Are you ready to change the way you eat and move?'],
-  phReadiness: ['Ano / mám obavy z…', 'Yes / I am worried about…'],
-  qDietBreakfast: ['Snídaně', 'Breakfast'],
-  phDietBreakfast: ['Co obvykle snídáte, nebo že nesnídáte', 'What you usually have, or that you skip it'],
-  qDietSnack1: ['Dopolední svačina', 'Mid-morning snack'],
-  phDietSnack1: ['Ovoce, nic, káva…', 'Fruit, nothing, coffee…'],
-  qDietLunch: ['Oběd', 'Lunch'],
-  phDietLunch: ['Co bývá nejčastěji', 'What it most often is'],
-  qDietSnack2: ['Odpolední svačina nebo snack', 'Afternoon snack'],
-  phDietSnack2: ['Sušenka, jogurt, nic…', 'A biscuit, yoghurt, nothing…'],
-  qDietDinner: ['Večeře', 'Dinner'],
-  phDietDinner: ['Co a kolem kolika hodin', 'What, and roughly what time'],
-  qDietSweet: ['Sladká nebo slaná tečka', 'Something sweet or salty to finish'],
-  phDietSweet: ['Upřímně: čokoláda, chipsy, nic', 'Honestly: chocolate, crisps, nothing'],
-  qDietDrinks: ['Co pijete přes den', 'What you drink during the day'],
-  phDietDrinks: ['Voda, káva, slazené, alkohol', 'Water, coffee, sugary drinks, alcohol'],
+    'Are you ready to change the way you eat and move?',
+    'Готовы ли вы изменить питание и больше двигаться?'],
+  phReadiness: ['Ano / mám obavy z…', 'Yes / I am worried about…',
+    'Да / меня беспокоит…'],
+  qDietBreakfast: ['Snídaně', 'Breakfast',
+    'Завтрак'],
+  phDietBreakfast: ['Co obvykle snídáte, nebo že nesnídáte', 'What you usually have, or that you skip it',
+    'Что вы обычно едите, или напишите, что не завтракаете'],
+  qDietSnack1: ['Dopolední svačina', 'Mid-morning snack',
+    'Перекус до обеда'],
+  phDietSnack1: ['Ovoce, nic, káva…', 'Fruit, nothing, coffee…',
+    'Фрукты, ничего, кофе…'],
+  qDietLunch: ['Oběd', 'Lunch',
+    'Обед'],
+  phDietLunch: ['Co bývá nejčastěji', 'What it most often is',
+    'Что бывает чаще всего'],
+  qDietSnack2: ['Odpolední svačina nebo snack', 'Afternoon snack',
+    'Перекус после обеда'],
+  phDietSnack2: ['Sušenka, jogurt, nic…', 'A biscuit, yoghurt, nothing…',
+    'Печенье, йогурт, ничего…'],
+  qDietDinner: ['Večeře', 'Dinner',
+    'Ужин'],
+  phDietDinner: ['Co a kolem kolika hodin', 'What, and roughly what time',
+    'Что вы едите и примерно во сколько'],
+  qDietSweet: ['Sladká nebo slaná tečka', 'Something sweet or salty to finish',
+    'Что-нибудь сладкое или солёное напоследок'],
+  phDietSweet: ['Upřímně: čokoláda, chipsy, nic', 'Honestly: chocolate, crisps, nothing',
+    'Честно: шоколад, чипсы, ничего'],
+  qDietDrinks: ['Co pijete přes den', 'What you drink during the day',
+    'Что вы пьёте в течение дня'],
+  phDietDrinks: ['Voda, káva, slazené, alkohol', 'Water, coffee, sugary drinks, alcohol',
+    'Вода, кофе, сладкие напитки, алкоголь'],
 
   /* ── dotazník o životním stylu ── */
-  lifeDoneTitle: ['Máme to', 'We have it'],
+  lifeDoneTitle: ['Máme to', 'We have it',
+    'Мы получили ваши ответы'],
   lifeDoneLead: ['Lékař i trenér si to přečtou před Vaším vyšetřením, takže se Vás na to nebudeme ptát znovu.',
-    'The doctor and the trainer will read it before your examination, so we will not ask you again.'],
-  lifeEyebrow: ['Ještě pár otázek', 'A few more questions'],
-  lifeTitle: ['Jak žijete', 'How you live'],
+    'The doctor and the trainer will read it before your examination, so we will not ask you again.',
+    'Врач и тренер прочитают их до вашего осмотра, поэтому снова спрашивать об этом мы не будем.'],
+  lifeEyebrow: ['Ještě pár otázek', 'A few more questions',
+    'Ещё несколько вопросов'],
+  lifeTitle: ['Jak žijete', 'How you live',
+    'Как вы живёте'],
   lifeLead: ['Z těchhle odpovědí staví lékař s trenérem Váš program. Nespěchá to a nic tím neblokujete, termín máte potvrzený.',
-    'The doctor and the trainer build your programme from these answers. There is no rush and nothing is held up by it; your slot is confirmed.'],
-  lifeDietSec: ['Typický den na talíři', 'A typical day on your plate'],
+    'The doctor and the trainer build your programme from these answers. There is no rush and nothing is held up by it; your slot is confirmed.',
+    'По этим ответам врач и тренер составляют вашу программу. Это не срочно и ничего не задерживает: ваша запись подтверждена.'],
+  lifeDietSec: ['Typický den na talíři', 'A typical day on your plate',
+    'Что вы едите в обычный день'],
   lifeDietFine: ['Klidně upřímně, tohle není zkouška a trenér s tím pracuje líp než s „jím normálně“.',
-    'Be honest. This is not an exam, and the trainer can do more with it than with “I eat normally”.'],
+    'Be honest. This is not an exam, and the trainer can do more with it than with “I eat normally”.',
+    'Пишите честно. Это не экзамен, и такие ответы помогут тренеру больше, чем «ем как все».'],
 
   /* ── správa termínu z odkazu v e-mailu ── */
-  mYourSlot: ['Váš termín', 'Your slot'],
-  mLoading: ['Načítáme rezervaci…', 'Loading your booking…'],
-  mGoneTitle: ['Rezervaci nenajdeme', 'We cannot find the booking'],
-  mGoneDefault: ['Odkaz už neplatí.', 'This link is no longer valid.'],
+  mYourSlot: ['Váš termín', 'Your slot',
+    'Ваша запись'],
+  mLoading: ['Načítáme rezervaci…', 'Loading your booking…',
+    'Загружаем вашу запись…'],
+  mGoneTitle: ['Rezervaci nenajdeme', 'We cannot find the booking',
+    'Мы не нашли эту запись'],
+  mGoneDefault: ['Odkaz už neplatí.', 'This link is no longer valid.',
+    'Ссылка больше не действует.'],
   mGoneFine: [
     () => `Zavolejte nám na ${esc(CFG.phone)} nebo napište na ${esc(CFG.email || 'info@aeternumclinic.cz')}.`,
-    () => `Call us on ${esc(CFG.phone)} or write to ${esc(CFG.email || 'info@aeternumclinic.cz')}.`
+    () => `Call us on ${esc(CFG.phone)} or write to ${esc(CFG.email || 'info@aeternumclinic.cz')}.`,
+    () => `Позвоните нам по номеру ${esc(tel(CFG.phone))} или напишите на ${esc(CFG.email || 'info@aeternumclinic.cz')}.`
   ],
-  mCancelled: ['Zrušeno', 'Cancelled'],
-  mCancelledTitle: ['Termín jsme zrušili', 'We have cancelled the slot'],
+  mCancelled: ['Zrušeno', 'Cancelled',
+    'Отменено'],
+  mCancelledTitle: ['Termín jsme zrušili', 'We have cancelled the slot',
+    'Мы отменили вашу запись'],
   mCancelledLead: ['Potvrzení jsme poslali e-mailem. Uhrazený poplatek nepropadá, převedeme ho na nový termín.',
-    'We have sent the confirmation by email. The fee you paid is not lost; we will transfer it to a new slot.'],
-  mPickNewBtn: ['Vybrat nový termín', 'Choose a new slot'],
-  mMoved: ['Přesunuto', 'Rescheduled'],
-  mMovedTitle: ['Nový termín je Váš', 'Your new slot is confirmed'],
+    'We have sent the confirmation by email. The fee you paid is not lost; we will transfer it to a new slot.',
+    'Подтверждение мы отправили на e-mail. Ваша оплата не пропадает, мы перенесём её на новую запись.'],
+  mPickNewBtn: ['Vybrat nový termín', 'Choose a new slot',
+    'Выбрать новое время'],
+  mMoved: ['Přesunuto', 'Rescheduled',
+    'Перенесено'],
+  mMovedTitle: ['Nový termín je Váš', 'Your new slot is confirmed',
+    'Новое время подтверждено'],
   mMovedLead: [
     (w, typ) => `${esc(w)}, ${typ === 'online' ? 'online' : 'osobně v Praze'}.`,
-    (w, typ) => `${esc(w)}, ${typ === 'online' ? 'online' : 'in person in Prague'}.`
+    (w, typ) => `${esc(w)}, ${typ === 'online' ? 'online' : 'in person in Prague'}.`,
+    (w, typ) => `${esc(w)}, ${typ === 'online' ? 'онлайн' : 'лично в Праге'}.`
   ],
   mMovedMail: ['Potvrzení a novou pozvánku do kalendáře jsme poslali e-mailem.',
-    'We have sent the confirmation and a new calendar invitation by email.'],
+    'We have sent the confirmation and a new calendar invitation by email.',
+    'Подтверждение и новое приглашение в календарь мы отправили на e-mail.'],
   mHeadLine: [
     (typ, st) => `${typ === 'online' ? 'Online' : 'Osobně v Praze'} · ${CFG.duration} minut${st === 'čeká na platbu' ? ' · čeká na úhradu' : ''}`,
-    (typ, st) => `${typ === 'online' ? 'Online' : 'In person in Prague'} · ${CFG.duration} minutes${st === 'čeká na platbu' ? ' · awaiting payment' : ''}`
+    (typ, st) => `${typ === 'online' ? 'Online' : 'In person in Prague'} · ${CFG.duration} minutes${st === 'čeká na platbu' ? ' · awaiting payment' : ''}`,
+    (typ, st) => `${typ === 'online' ? 'Онлайн' : 'Лично в Праге'} · ${tr('unitMinutes', CFG.duration)}${st === 'čeká na platbu' ? ' · ожидает оплаты' : ''}`
   ],
   mPastNoChange: [
     () => `${isExam() ? 'Tohle vyšetření' : 'Tahle konzultace'} už proběhlo, online ho přesunout nejde.`,
-    () => `This ${isExam() ? 'examination' : 'consultation'} has already taken place, so it cannot be rescheduled online.`
+    () => `This ${isExam() ? 'examination' : 'consultation'} has already taken place, so it cannot be rescheduled online.`,
+    () => (isExam() ? 'Этот осмотр уже прошёл, перенести его онлайн нельзя.' : 'Эта консультация уже прошла, перенести её онлайн нельзя.')
   ],
   mTooSoon: [
     n => `Termín už online měnit nejde, protože do ${isExam() ? 'vyšetření' : 'konzultace'} zbývá méně než ${n} hodin.`,
-    n => `The slot can no longer be changed online, because there are fewer than ${n} hours left before the ${isExam() ? 'examination' : 'consultation'}.`
+    n => `The slot can no longer be changed online, because there are fewer than ${n} hours left before the ${isExam() ? 'examination' : 'consultation'}.`,
+    n => (isExam()
+      ? `Изменить время онлайн уже нельзя: до осмотра осталось меньше ${ruMeneHodin(n)}.`
+      : `Изменить время онлайн уже нельзя: до консультации осталось меньше ${ruMeneHodin(n)}.`)
   ],
   mCallUs: [
     () => ` Zavolejte nám na ${esc(CFG.phone)} a domluvíme se.`,
-    () => ` Call us on ${esc(CFG.phone)} and we will sort it out.`
+    () => ` Call us on ${esc(CFG.phone)} and we will sort it out.`,
+    () => ` Позвоните нам по номеру ${esc(tel(CFG.phone))}, и мы договоримся.`
   ],
-  mPickNew: ['Vyberte nový termín', 'Choose a new slot'],
-  mNewIs: [w => `Nově: <b>${esc(w)}</b>`, w => `New slot: <b>${esc(w)}</b>`],
-  mBack: ['Zpět', 'Back'],
+  mPickNew: ['Vyberte nový termín', 'Choose a new slot',
+    'Выберите новое время'],
+  mNewIs: [w => `Nově: <b>${esc(w)}</b>`, w => `New slot: <b>${esc(w)}</b>`,
+    w => `Новое время: <b>${esc(w)}</b>`],
+  mBack: ['Zpět', 'Back',
+    'Назад'],
   mCancelAsk: ['Opravdu termín zrušit? Uhrazený poplatek nepropadá, převedeme ho na nový termín.',
-    'Are you sure you want to cancel the slot? The fee you paid is not lost; we will transfer it to a new slot.'],
-  mCancelBtn: ['Zrušit rezervaci', 'Cancel the booking'],
+    'Are you sure you want to cancel the slot? The fee you paid is not lost; we will transfer it to a new slot.',
+    'Вы действительно хотите отменить запись? Ваша оплата не пропадает, мы перенесём её на новую запись.'],
+  mCancelBtn: ['Zrušit rezervaci', 'Cancel the booking',
+    'Отменить запись'],
   mMissedFine: ['Původní konzultace proběhla bez Vás, nový termín si vyberte, kdy se Vám hodí. Platit znovu nic nebudete.',
-    'The original consultation went ahead without you. Choose a new slot whenever it suits you; you will not pay again.'],
-  mAlwaysHere: [' Vždycky tady, ne telefonem.', ' Always here, not over the phone.'],
+    'The original consultation went ahead without you. Choose a new slot whenever it suits you; you will not pay again.',
+    'Первая консультация прошла без вас. Выберите новое время, когда вам удобно. Платить ещё раз не нужно.'],
+  mAlwaysHere: [' Vždycky tady, ne telefonem.', ' Always here, not over the phone.',
+    ' Это всегда делается здесь, а не по телефону.'],
 
   /* ── potvrzení odběru krve ── */
   labOk: ['Odběr máte potvrzený. Výsledky bude mít lékař u vyšetření.',
-    'Your blood draw is confirmed. The doctor will have the results at the examination.'],
-  labAskTitle: ['Odběr krve', 'Blood draw'],
+    'Your blood draw is confirmed. The doctor will have the results at the examination.',
+    'Забор крови подтверждён. К осмотру результаты будут у врача.'],
+  labAskTitle: ['Odběr krve', 'Blood draw',
+    'Забор крови'],
   labAskLead: ['Až budete mít odběr za sebou, dejte nám tu o tom vědět. Podle toho víme, že má vyšetření smysl.',
-    'Once the blood draw is behind you, let us know here. That is how we know the examination is worth going ahead with.'],
+    'Once the blood draw is behind you, let us know here. That is how we know the examination is worth going ahead with.',
+    'Когда сдадите кровь, отметьте это здесь. Так мы поймём, что осмотр имеет смысл.'],
   labAskDeadline: [
     w => `Stihnout ho musíte <b>do ${esc(w)}</b>. Kdo odběr nepotvrdí, tomu termín musíme přesunout.`,
-    w => `You need to have it done <b>by ${esc(w)}</b>. If the blood draw is not confirmed, we have to move the slot.`
+    w => `You need to have it done <b>by ${esc(w)}</b>. If the blood draw is not confirmed, we have to move the slot.`,
+    (w, iso) => `Успеть нужно <b>${ruDoKdy(iso)}</b>. Если забор крови не подтверждён, запись приходится переносить.`
   ],
-  labDoneBtn: ['Byl jsem na odběru', 'I have had the blood draw'],
+  labDoneBtn: ['Byl jsem na odběru', 'I have had the blood draw',
+    'Кровь уже сдана'],
   labErrSave: ['Potvrzení se nepodařilo uložit. Zkuste to prosím ještě jednou.',
-    'We could not save the confirmation. Please try once more.'],
+    'We could not save the confirmation. Please try once more.',
+    'Не удалось сохранить подтверждение. Попробуйте, пожалуйста, ещё раз.'],
 
   /* ── chyby při rezervaci ── */
-  errPickTime: ['Vyberte prosím čas konzultace.', 'Please choose a time for the consultation.'],
-  errName: ['Vyplňte prosím jméno.', 'Please fill in your first name.'],
-  errSurname: ['Vyplňte prosím příjmení.', 'Please fill in your surname.'],
-  errEmail: ['Zadejte prosím platný e-mail.', 'Please enter a valid email address.'],
+  errPickTime: ['Vyberte prosím čas konzultace.', 'Please choose a time for the consultation.',
+    'Выберите, пожалуйста, время.'],
+  errName: ['Vyplňte prosím jméno.', 'Please fill in your first name.',
+    'Укажите, пожалуйста, имя.'],
+  errSurname: ['Vyplňte prosím příjmení.', 'Please fill in your surname.',
+    'Укажите, пожалуйста, фамилию.'],
+  errEmail: ['Zadejte prosím platný e-mail.', 'Please enter a valid email address.',
+    'Введите, пожалуйста, действующий e-mail.'],
   errPhone: ['Telefon zadejte ve tvaru +420 777 123 456.',
-    'Enter your phone number in the form +420 777 123 456.'],
-  errStreet: ['Vyplňte prosím ulici a číslo popisné.', 'Please fill in your street and house number.'],
-  errCity: ['Vyplňte prosím město.', 'Please fill in your town or city.'],
-  errZip: ['PSČ zadejte ve tvaru 190 00.', 'Enter your postcode in the form 190 00.'],
-  errConsent: ['Pro rezervaci je potřeba souhlas.', 'Your consent is needed for the booking.'],
+    'Enter your phone number in the form +420 777 123 456.',
+    'Введите номер телефона в формате +420 777 123 456.'],
+  errStreet: ['Vyplňte prosím ulici a číslo popisné.', 'Please fill in your street and house number.',
+    'Укажите, пожалуйста, улицу и номер дома.'],
+  errCity: ['Vyplňte prosím město.', 'Please fill in your town or city.',
+    'Укажите, пожалуйста, город.'],
+  errZip: ['PSČ zadejte ve tvaru 190 00.', 'Enter your postcode in the form 190 00.',
+    'Введите почтовый индекс в формате 190 00.'],
+  errConsent: ['Pro rezervaci je potřeba souhlas.', 'Your consent is needed for the booking.',
+    'Для записи нужно ваше согласие.'],
   errStartNow: ['Zaškrtněte prosím i druhý souhlas, bez něj rezervaci založit nemůžeme.',
-    'Please tick the second consent as well; without it we cannot create the booking.'],
+    'Please tick the second consent as well; without it we cannot create the booking.',
+    'Отметьте, пожалуйста, и второе согласие, без него мы не можем создать запись.'],
   /* Podmíněná stopka ze screeningu. Podrobnosti klient dostal ve výsledcích
      i v e-mailu, tady jde o to, aby mu to nedošlo až po zaplacení. */
   condWarn: ['<b>Rozhodne lékař.</b> V e-screeningu jste uvedl(a) něco, u čeho lékař terapii poměrně často nedoporučí. Objednat se můžete, rozhodnutí je na Vás, ale počítejte s tím, že odpověď může být ne.',
-    '<b>The doctor decides.</b> In the e-screening you gave something the doctor fairly often advises against. You can go ahead and book, the decision is yours, but be prepared for the answer to be no.'],
+    '<b>The doctor decides.</b> In the e-screening you gave something the doctor fairly often advises against. You can go ahead and book, the decision is yours, but be prepared for the answer to be no.',
+    '<b>Решает врач.</b> В e-скрининге вы указали то, при чём врач довольно часто не рекомендует терапию. Записаться можно, решать вам, но будьте готовы к тому, что ответ может быть отрицательным.'],
   errTerms: ['Prosím zaškrtněte souhlas s obchodními podmínkami.',
-    'Please tick your agreement to the terms and conditions.'],
-  btnPreparingPay: ['Připravuji platbu…', 'Preparing the payment…'],
-  btnHoldingSlot: ['Blokuji termín…', 'Holding the slot…'],
-  waitPayAdvisor: ['Připravujeme platbu, chvilku strpení.', 'We are preparing the payment. One moment, please.'],
+    'Please tick your agreement to the terms and conditions.',
+    'Отметьте, пожалуйста, согласие с условиями предоставления услуг.'],
+  btnPreparingPay: ['Připravuji platbu…', 'Preparing the payment…',
+    'Готовим оплату…'],
+  btnHoldingSlot: ['Blokuji termín…', 'Holding the slot…',
+    'Бронируем время…'],
+  waitPayAdvisor: ['Připravujeme platbu, chvilku strpení.', 'We are preparing the payment. One moment, please.',
+    'Готовим оплату, подождите немного.'],
   waitPaySlot: ['Držíme pro Vás termín a připravujeme platbu, chvilku strpení.',
-    'We are holding the slot for you and preparing the payment. One moment, please.'],
+    'We are holding the slot for you and preparing the payment. One moment, please.',
+    'Держим это время для вас и готовим оплату, подождите немного.'],
   confirmRestart: ['Rozdělaná rezervace se zruší a termín Vám přestaneme držet. Opravdu začít znovu?',
-    'Your unfinished booking will be cancelled and we will stop holding the slot. Start again?']
+    'Your unfinished booking will be cancelled and we will stop holding the slot. Start again?',
+    'Незавершённая запись будет отменена, и мы перестанем держать это время для вас. Начать заново?']
 };
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -1222,7 +1557,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const fmt = n => Math.round(n).toLocaleString('cs-CZ');
 /* Peníze. Česky „4 970 Kč", anglicky „CZK 4,970" podle společné dohody;
    ceny zůstávají v korunách a nepřepočítávají se. */
-const money = n => isEn() ? 'CZK ' + Math.round(n).toLocaleString('en-GB') : fmt(n) + ' Kč';
+const money = n => isEn() ? 'CZK ' + Math.round(n).toLocaleString('en-GB') : fmt(n) + (isRu() ? '\u00a0Kč' : ' Kč');
 const pad2 = n => String(n).padStart(2, '0');
 const icon = id => `<svg aria-hidden="true"><use href="#${id}"/></svg>`;
 const localIso = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
@@ -1253,6 +1588,7 @@ const MON_SHORT_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
    za dnem a u celého data s čárkou za dnem v týdnu. Proto vlastní tabulka,
    ne překlad té české. */
 const DOW_RU = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const DOW_RU_2P = ['воскресенья', 'понедельника', 'вторника', 'среды', 'четверга', 'пятницы', 'субботы'];
 const DOW_SHORT_RU = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 const MON_RU = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 const MON_SHORT_RU = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
@@ -1267,6 +1603,10 @@ const dateLong = d => isEn() ? `${DOW_EN[d.getDay()]} ${d.getDate()} ${MON_EN[d.
   : isRu() ? `${DOW_RU[d.getDay()]}, ${d.getDate()} ${MON_RU[d.getMonth()]}`
   : `${DOW[d.getDay()]} ${d.getDate()}. ${MON[d.getMonth()]}`;
 let slotCache = null, pollTimer = null;
+
+/* Odkazy na Marcela AI a na správu termínu posílá server bez jazyka, ruský
+   klient by na nich spadl do češtiny. */
+const odkazRu = u => !u || !isRu() || /[?&]lang=/.test(u) ? u : u + (u.indexOf('?') >= 0 ? '&' : '?') + 'lang=ru';
 
 /* ---------- panel ---------- */
 function verifyHTML() {
@@ -1293,7 +1633,7 @@ function panelHTML() {
     return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('okPaid')}</span>
       <h3>${tr('advReadyTitle')}</h3>
       <p class="lead" style="margin-top:14px">${tr('advReadyLead')}</p>
-      ${B.advisorUrl ? `<a class="btn pri" href="${esc(B.advisorUrl)}" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))">${tr('advStartBtn')}</a>`
+      ${B.advisorUrl ? `<a class="btn pri" href="${esc(odkazRu(B.advisorUrl))}" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))">${tr('advStartBtn')}</a>`
         : `<p class="lead" style="margin-top:12px">${tr('advLinkByMail', S.a.email)}</p>`}
       <p class="fine" style="margin-top:14px">${tr('advPaidFine', S.a.email)}</p></div>`;
   }
@@ -1310,7 +1650,7 @@ function panelHTML() {
       <p class="lead" style="margin-top:12px">${tr('paidLead', S.a.email)}</p>
       ${B.needsData ? `<button type="button" class="btn pri" data-act="labnow" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))">${tr('paidIntakeBtn')}</button>
       <p class="fine" style="margin-top:10px">${tr('paidIntakeFine')}</p>` : ''}
-      ${B.manageUrl ? `<a class="btn ghost" href="${esc(B.manageUrl)}" style="margin-top:clamp(${B.needsData ? '10px,calc(.9*var(--u)),calc(14px*var(--k))' : '18px,calc(1.5*var(--u)),calc(28px*var(--k))'})">${tr('manageLinkBtn')}</a>` : ''}
+      ${B.manageUrl ? `<a class="btn ghost" href="${esc(odkazRu(B.manageUrl))}" style="margin-top:clamp(${B.needsData ? '10px,calc(.9*var(--u)),calc(14px*var(--k))' : '18px,calc(1.5*var(--u)),calc(28px*var(--k))'})">${tr('manageLinkBtn')}</a>` : ''}
       <p class="fine" style="margin-top:14px">${lhutaVeta(B.minHours, B.lateForfeits)}</p></div>`;
   }
   if (S.verifying && B.hold) return verifyHTML();
@@ -1460,8 +1800,19 @@ function predvyplnJmeno(cele, prijmeni) {
   S.a.firstName = casti.join(' ');
 }
 
+/* Odpovědi, které klient vybral u Marcela AI tlačítkem, má tabulka česky
+   a česky se i odesílají zpátky. Rusky se jen ukážou v políčku; dokud do něj
+   klient nesáhne, zůstává v `S.a` české znění. */
+const ODPOVEDI_RU = {
+  'ano': 'да', 'ne': 'нет', 'žádné': 'никакие',
+  'nepije': 'не пью', 'příležitostně': 'изредка', 'pár skleniček týdně': 'несколько бокалов в неделю', 'skoro denně': 'почти каждый день',
+  'nekouří': 'не курю', 'kouří': 'курю', 'vape nebo nikotinové sáčky': 'вейп или никотиновые паучи', 'přestal(a) kouřit': 'уже не курю',
+  'bez potíží': 'проблем нет', 'nadýmání': 'вздутие', 'zácpa': 'запоры', 'pálení žáhy / reflux': 'изжога или рефлюкс',
+  'sedavé zaměstnání': 'сидячая работа', 'na nohou': 'много времени на ногах', 'směnný provoz': 'сменный график', 'nepravidelný režim': 'нерегулярный график'
+};
 function uf(key, label, o = {}) {
-  const val = S.a[key] ?? '';
+  const ulozeno = S.a[key] ?? '';
+  const val = (isRu() && !o.autocomplete && ODPOVEDI_RU[String(ulozeno).toLowerCase()]) || ulozeno;
   return `<div class="uf" id="w-${key}"><label for="f-${key}">${esc(label)}</label>
     <input id="f-${key}" type="${o.type || 'text'}" inputmode="${o.inputmode || 'text'}" autocomplete="${o.autocomplete || 'off'}" placeholder="${esc(o.placeholder || '')}" data-txt="${key}" value="${esc(val)}"></div>`;
 }
@@ -1499,10 +1850,15 @@ function formHTML() {
     ${S.conditional ? `<p class="fine" style="margin:0 0 14px;padding:12px 14px;border:1px solid #F0D3A0;background:#FDF6EA;border-radius:12px;text-align:left">${tr('condWarn')}</p>` : ''}
     <label class="cbox"><input type="checkbox" id="c-terms" data-consent="termsConsent" ${S.a.termsConsent ? 'checked' : ''}><span class="box">${icon('i-check')}</span>
       <span>${tr('consentTerms')}</span></label>
-    <button type="button" class="btn pri" id="bookBtn"${ai || slot ? '' : ' disabled'}>${ai ? tr('bookBtnAdvisor') : tr('bookBtnSlot')}</button>
+    ${jazykVysetreniHTML()}<button type="button" class="btn pri" id="bookBtn"${ai || slot ? '' : ' disabled'}>${ai ? tr('bookBtnAdvisor') : tr('bookBtnSlot')}</button>
     ${ai ? '' : `<p class="fine" style="margin-top:12px">${lhutaVeta()}</p>`}
     ${podminkyVeta()}
     <span class="err" id="bookErr" role="alert"></span></div>`;
+}
+
+function jazykVysetreniHTML() {
+  const t = isExam() ? tr('examLang', S.booking.type) : '';
+  return t ? `<p class="fine" style="margin:0 0 14px;padding:12px 14px;border:1px solid #F0D3A0;background:#FDF6EA;border-radius:12px;text-align:left">${t}</p>` : '';
 }
 
 /* Údaje pro laboratoř a pro lékaře. U vyšetření se na ně ptáme hned
@@ -1619,7 +1975,7 @@ function paymentHTML() {
     <div class="paychoice">
       <p class="small-caps" style="margin-bottom:12px">${tr('payChoose')}</p>
       ${ai ? '' : `<p class="fine">${lhutaVeta(h.minHours, h.lateForfeits)}</p>`}
-      ${h.checkoutUrl ? `<div class="payopt">
+      ${jazykVysetreniHTML()}${h.checkoutUrl ? `<div class="payopt">
         <div class="payhead"><b>${tr('payCardHead')}</b><span class="paytag fast">${tr('payCardTag')}</span></div>
         <a class="btn pri" href="${esc(h.checkoutUrl)}" onclick="this.textContent='${tr('payCardRedirect')}';this.style.pointerEvents='none'">${tr('payCardBtn')}</a>
         <p class="fine" style="margin-top:10px">${tr('payCardFine')}</p>
@@ -1699,41 +2055,63 @@ async function submitCancel(btn) {
 /* ---------- správa termínu z odkazu v e-mailu ---------- */
 const MANAGE_ERRORS = {
   bad_token: ['Odkaz už neplatí. Napište nám, termín vyřešíme.',
-    'This link is no longer valid. Write to us and we will sort the slot out.'],
-  not_found: ['Rezervaci se nepodařilo najít.', 'We could not find the booking.'],
+    'This link is no longer valid. Write to us and we will sort the slot out.',
+    'Ссылка больше не действует. Напишите нам, и мы решим вопрос с записью.'],
+  not_found: ['Rezervaci se nepodařilo najít.', 'We could not find the booking.',
+    'Мы не смогли найти эту запись.'],
   too_late: ['Termín je příliš blízko. Zavolejte nám prosím, domluvíme se.',
-    'The slot is too close now. Please call us and we will sort it out.'],
+    'The slot is too close now. Please call us and we will sort it out.',
+    'До начала осталось слишком мало времени. Позвоните нам, пожалуйста, и мы договоримся.'],
   slot_taken: ['Tento termín už je bohužel zabraný. Vyberte prosím jiný.',
-    'That slot has been taken. Please choose another one.'],
-  bad_status: ['Tuto rezervaci už nejde měnit.', 'This booking can no longer be changed.'],
+    'That slot has been taken. Please choose another one.',
+    'Это время уже занято. Выберите, пожалуйста, другое.'],
+  bad_status: ['Tuto rezervaci už nejde měnit.', 'This booking can no longer be changed.',
+    'Эту запись уже нельзя изменить.'],
   rc_invalid: ['Rodné číslo nesedí. Zkontrolujte ho prosím.',
-    'The personal identification number does not look right. Please check it.'],
+    'The personal identification number does not look right. Please check it.',
+    'Этот личный номер недействителен. Проверьте, пожалуйста, цифры.'],
   rc_dob: ['Rodné číslo neodpovídá datu narození.',
-    'The personal identification number does not match the date of birth.'],
-  bad_address: ['Zkontrolujte prosím adresu a PSČ.', 'Please check your address and postcode.'],
+    'The personal identification number does not match the date of birth.',
+    'Личный номер не совпадает с датой рождения.'],
+  bad_address: ['Zkontrolujte prosím adresu a PSČ.', 'Please check your address and postcode.',
+    'Проверьте, пожалуйста, адрес и почтовый индекс.'],
   bad_height: ['Chybí nám výška z e-screeningu. Zavolejte prosím na +420 775 481 700.',
-    'We are missing your height from the e-screening. Please call us on +420 775 481 700.'],
+    'We are missing your height from the e-screening. Please call us on +420 775 481 700.',
+    'В e-скрининге не хватает вашего роста. Позвоните нам, пожалуйста, по номеру +420 775 481 700.'],
   bad_weight: ['Chybí nám váha z e-screeningu. Zavolejte prosím na +420 775 481 700.',
-    'We are missing your weight from the e-screening. Please call us on +420 775 481 700.'],
-  bad_birthdate: ['Zkontrolujte prosím datum narození.', 'Please check your date of birth.'],
-  bad_name: ['Vyplňte jméno i příjmení.', 'Please fill in both your first name and your surname.'],
+    'We are missing your weight from the e-screening. Please call us on +420 775 481 700.',
+    'В e-скрининге не хватает вашего веса. Позвоните нам, пожалуйста, по номеру +420 775 481 700.'],
+  bad_birthdate: ['Zkontrolujte prosím datum narození.', 'Please check your date of birth.',
+    'Проверьте, пожалуйста, дату рождения.'],
+  bad_name: ['Vyplňte jméno i příjmení.', 'Please fill in both your first name and your surname.',
+    'Укажите имя и фамилию.'],
   no_consent: ['Bez souhlasu údaje laboratoři předat nemůžeme.',
-    'Without your consent we cannot pass the details to the laboratory.'],
+    'Without your consent we cannot pass the details to the laboratory.',
+    'Без вашего согласия мы не можем передать данные лаборатории.'],
   bad_health: ['Doplňte prosím léky, alergie a otázku k onkologické léčbě.',
-    'Please add your medicines, allergies and the answer about cancer treatment.'],
+    'Please add your medicines, allergies and the answer about cancer treatment.',
+    'Укажите, пожалуйста, лекарства, аллергии и ответ на вопрос о лечении онкологического заболевания.'],
   not_paid: ['Údaje doplníme až po úhradě. Jakmile platba dorazí, ozveme se e-mailem.',
-    'We can only add the details once the payment has been made. As soon as it arrives, we will email you.'],
+    'We can only add the details once the payment has been made. As soon as it arrives, we will email you.',
+    'Данные можно добавить только после оплаты. Как только она поступит, мы напишем вам на e-mail.'],
   disabled: ['Tuto rezervaci nejde doplnit. Napište nám prosím.',
-    'Details cannot be added to this booking. Please write to us.']
+    'Details cannot be added to this booking. Please write to us.',
+    'Эту запись нельзя дополнить. Напишите нам, пожалуйста.']
 };
 
+/* Názvy dokumentů posílá server česky a soubory české opravdu jsou. */
+const DOCS_RU = {
+  'Informovaný souhlas': 'Информированное согласие (на чешском языке)',
+  'Návrh smlouvy o zdravotní péči': 'Проект договора об оказании медицинской помощи (на чешском языке)',
+  'Pokyny před odběrem krve': 'Памятка перед забором крови (на чешском языке)'
+};
 function docsHTML() {
   const list = (S.manage && S.manage.docs) || [];
   if (!list.length) return '';
   return `<div class="callback" style="margin-top:clamp(20px,calc(1.8*var(--u)),calc(32px*var(--k)))">
     <p class="small-caps">${tr('docsTitle')}</p>
     <p class="fine" style="margin-top:8px">${tr('docsFine')}</p>
-    ${list.map(d => `<a class="btn ghost" href="${esc(d.url)}" target="_blank" rel="noopener" style="margin-top:10px">${esc(d.name)}</a>`).join('')}
+    ${list.map(d => `<a class="btn ghost" href="${esc(d.url)}" target="_blank" rel="noopener" style="margin-top:10px">${esc((isRu() && DOCS_RU[d.name]) || d.name)}</a>`).join('')}
   </div>`;
 }
 
@@ -1969,7 +2347,7 @@ function labHTML() {
   return `<div class="labask">
     <p class="small-caps">${tr('labAskTitle')}</p>
     <p class="lead" style="margin-top:8px">${tr('labAskLead')}</p>
-    ${dokdy ? `<p class="fine" style="margin-top:10px">${tr('labAskDeadline', dokdy)}</p>` : ''}
+    ${dokdy ? `<p class="fine" style="margin-top:10px">${tr('labAskDeadline', dokdy, M.labDeadline)}</p>` : ''}
     <button type="button" class="btn pri" style="margin-top:14px" data-act="mlabdone">${tr('labDoneBtn')}</button>
     <span class="err" id="labErr" role="alert"></span>
   </div>`;
@@ -2015,6 +2393,8 @@ document.addEventListener('click', async e => {
     const u = new URL(window.location.href);
     if (S.odkonzultace) u.searchParams.set('kind', 'exam');
     else { u.searchParams.delete('kind'); u.searchParams.delete('druh'); }
+    // Jazyk v adrese má přednost před uloženým, tak v ní nesmí zůstat ten starý.
+    if (u.searchParams.get('lang')) u.searchParams.set('lang', LANG);
     window.location.href = u.toString();
     return;
   }
@@ -2093,34 +2473,50 @@ function demoSlots() {
 
 const BOOK_ERRORS = {
   slot_taken: ['Tento termín už je bohužel zabraný. Vyberte prosím jiný.',
-    'That slot has just been taken. Please choose another one.'],
+    'That slot has just been taken. Please choose another one.',
+    'Это время уже занято. Выберите, пожалуйста, другое.'],
   slot_past: ['Tento termín je příliš brzy. Vyberte prosím pozdější.',
-    'That slot is too soon. Please choose a later one.'],
+    'That slot is too soon. Please choose a later one.',
+    'До этого времени осталось слишком мало. Выберите, пожалуйста, более позднее.'],
   bad_slot: ['S termínem se něco pokazilo. Vyberte ho prosím znovu.',
-    'Something went wrong with the slot. Please choose it again.'],
-  bad_name: ['Vyplňte prosím jméno i příjmení.', 'Please fill in both your first name and your surname.'],
-  bad_email: ['Zadejte prosím platný e-mail.', 'Please enter a valid email address.'],
+    'Something went wrong with the slot. Please choose it again.',
+    'С выбранным временем что-то пошло не так. Выберите его, пожалуйста, ещё раз.'],
+  bad_name: ['Vyplňte prosím jméno i příjmení.', 'Please fill in both your first name and your surname.',
+    'Укажите, пожалуйста, имя и фамилию.'],
+  bad_email: ['Zadejte prosím platný e-mail.', 'Please enter a valid email address.',
+    'Введите, пожалуйста, действующий e-mail.'],
   bad_phone: ['Telefon zadejte ve tvaru +420 777 123 456.',
-    'Enter your phone number in the form +420 777 123 456.'],
-  no_consent: ['Pro rezervaci je potřeba souhlas.', 'Your consent is needed for the booking.'],
-  bad_address: ['Zkontrolujte prosím adresu a PSČ.', 'Please check your address and postcode.'],
+    'Enter your phone number in the form +420 777 123 456.',
+    'Введите номер телефона в формате +420 777 123 456.'],
+  no_consent: ['Pro rezervaci je potřeba souhlas.', 'Your consent is needed for the booking.',
+    'Для записи нужно ваше согласие.'],
+  bad_address: ['Zkontrolujte prosím adresu a PSČ.', 'Please check your address and postcode.',
+    'Проверьте, пожалуйста, адрес и почтовый индекс.'],
   busy: ['Zrovna teď rezervuje někdo jiný. Zkuste to prosím za chvíli.',
-    'Someone else is booking right now. Please try again in a moment.'],
+    'Someone else is booking right now. Please try again in a moment.',
+    'Прямо сейчас записывается кто-то другой. Попробуйте, пожалуйста, через минуту.'],
   /* Řetězec zakončený mezerou si nechá přilepit telefonní číslo. */
   sheet_missing: ['Rezervační systém se právě připravuje. Zavolejte nám prosím na ',
-    'The booking system is being set up. Please call us on '],
+    'The booking system is being set up. Please call us on ',
+    'Система записи сейчас настраивается. Позвоните нам, пожалуйста, по номеру +420 775 481 700.'],
   calendar_missing: ['Rezervační systém se právě připravuje. Zavolejte nám prosím na ',
-    'The booking system is being set up. Please call us on '],
+    'The booking system is being set up. Please call us on ',
+    'Система записи сейчас настраивается. Позвоните нам, пожалуйста, по номеру +420 775 481 700.'],
   rate_limited: ['Příliš mnoho pokusů. Zkuste to prosím za chvíli.',
-    'Too many attempts. Please try again in a moment.'],
+    'Too many attempts. Please try again in a moment.',
+    'Слишком много попыток. Попробуйте, пожалуйста, чуть позже.'],
   need_screening: ['Konzultace s Marcelem AI navazuje na vyplněný e-screening. Vyplňte ho prosím nejdřív, nebo si vyberte konzultanta.',
-    'A consultation with Marcel AI builds on a completed e-screening. Please complete the e-screening first, or choose a live coordinator.'],
+    'A consultation with Marcel AI builds on a completed e-screening. Please complete the e-screening first, or choose a live coordinator.',
+    'Для консультации с Marcel AI нужен заполненный e-скрининг. Сначала заполните его, пожалуйста, или выберите консультацию с координатором.'],
   contra_block: ['Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme. Zavolejte nám prosím na +420 775 481 700, Vaše možnosti rádi probereme.',
-    'Based on your questionnaire we cannot offer you the therapy. Please call us on +420 775 481 700 and we will gladly go through your options.'],
+    'Based on your questionnaire we cannot offer you the therapy. Please call us on +420 775 481 700 and we will gladly go through your options.',
+    'Судя по вашей анкете, мы не можем предложить вам терапию. Позвоните нам, пожалуйста, по номеру +420 775 481 700, и мы обсудим, какие у вас есть варианты.'],
   advisor_contra: ['Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme, a konzultaci bychom Vám tedy prodávali zbytečně. Zavolejte nám prosím na +420 775 481 700.',
-    'Based on your questionnaire we cannot offer you the therapy, so selling you a consultation would serve no purpose. Please call us on +420 775 481 700.'],
+    'Based on your questionnaire we cannot offer you the therapy, so selling you a consultation would serve no purpose. Please call us on +420 775 481 700.',
+    'Судя по вашей анкете, мы не можем предложить вам терапию, поэтому платить за консультацию вам нет смысла. Позвоните нам, пожалуйста, по номеру +420 775 481 700.'],
   advisor_off: ['Marcela AI právě dolaďujeme. Vyberte si prosím konzultanta, online nebo osobně v Praze.',
-    'Marcel AI is being fine-tuned right now. Please choose a live coordinator, online or in person in Prague.']
+    'Marcel AI is being fine-tuned right now. Please choose a live coordinator, online or in person in Prague.',
+    'Marcel AI сейчас дорабатывается. Выберите, пожалуйста, консультацию с координатором, онлайн или лично в Праге.']
 };
 function bookError(x) {
   const pair = BOOK_ERRORS[x && x.code];
@@ -2218,7 +2614,7 @@ async function showQr() {
   try {
     await loadQrLib();
     const q = window.qrcode(0, 'M'); q.addData(payload); q.make();
-    box.innerHTML = q.createImgTag(5, 2, 'QR platba');
+    box.innerHTML = q.createImgTag(5, 2, isRu() ? tr('ariaQr') : 'QR platba');
   } catch (e) {
     box.textContent = tr('qrFallback');
     box.style.cssText = 'font-size:13px;color:#19191B;line-height:1.4;padding:16px;max-width:150px';
@@ -2409,6 +2805,7 @@ function applyLang() {
     const b = document.getElementById('lang-' + l);
     if (b) b.classList.toggle('active', l === LANG);
   });
+  const lt = document.querySelector('.lang-toggle'); if (lt) lt.setAttribute('aria-label', isRu() ? 'Язык' : 'Jazyk / Language');
   const nr = document.getElementById('restartBtn'); if (nr) nr.textContent = tr('navRestart');
   const ws = document.getElementById('siteLink'); if (ws) ws.textContent = tr('navSite');
   const gd = document.getElementById('gdprLink'); if (gd) gd.textContent = tr('footGdpr');
