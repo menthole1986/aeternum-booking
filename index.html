@@ -175,6 +175,9 @@ h3.grad,.h3grad{display:block;width:fit-content;align-self:flex-start;background
 .summ{display:grid;grid-template-columns:auto 1fr;gap:8px 18px;margin:18px 0 0;font-size:clamp(14px,calc(.95*var(--u)),calc(18px*var(--k)))}
 .summ dt{color:var(--dim);font-size:clamp(10px,calc(.7*var(--u)),calc(13px*var(--k)));letter-spacing:.24em;text-transform:uppercase;font-weight:600;align-self:center}
 .summ dd{margin:0;font-weight:700;text-align:right}
+/* Platební údaje v úzkém rámečku: zalomit se smí popisek, číslo účtu ne. */
+.labask .summ{grid-template-columns:minmax(0,1fr) auto}
+.labask .summ dd{white-space:nowrap}
 .paybox{margin-top:18px;display:flex;flex-direction:column;gap:12px}
 .paychoice{margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))}
 /* Co klienta čeká po platbě. Před 26. 11. 2026 to stálo jen drobně v úvodu
@@ -614,6 +617,7 @@ const CFG = {
   iban: 'CZ5020100000002801448429',
   phone: '+420775481700',
   email: 'info@aeternumclinic.cz',
+  screeningUrl: 'https://screening.aeternumclinic.cz/',
   /* Zásady zpracování osobních údajů. Dřív bydlely na /terms-conditions,
      od prosince 2026 jsou na /gdpr a stará adresa vrací 404. Anglické
      znění zatím nemá vlastní adresu: /en/gdpr sice existuje, ale je na ní
@@ -661,11 +665,11 @@ const T = {
     'Врачебный осмотр · Aeternum Clinic'],
   metaDesc: ['Rezervace vstupní konzultace v Aeternum Clinic. Vyberte si termín online nebo osobně v Praze.',
     'Book an initial consultation at Aeternum Clinic. Choose a slot online or in person in Prague.',
-    'Запись на вводную консультацию в Aeternum Clinic. Выберите удобное время онлайн или лично в Праге.'],
+    'Запись на вводную консультацию в Aeternum Clinic. Консультацию проводит Marcel AI, на русском языке и без ожидания.'],
 
   /* ── levý sloupec: vstupní konzultace ── */
   heroStepConsult: ['V případě, že si nejste jisti', 'If you are not sure yet',
-    'Если вы ещё не уверены'],
+    'Первый шаг'],
   heroTitleConsult: ['Vstupní<br><span class="light">konzultace</span>',
     'Initial<br><span class="light">consultation</span>',
     'Вводная<br><span class="light">консультация</span>'],
@@ -693,8 +697,7 @@ const T = {
       'a rezervace je platná po uhrazení poplatku.',
     () => 'The consultation with a care coordinator takes ' + CFG.duration + ' minutes and is held online or ' +
       'in person in Prague. The booking becomes valid once the fee has been paid.',
-    () => 'Консультация с координатором длится ' + CFG.duration + ' ' + ruTvar(CFG.duration, 'минуту', 'минуты', 'минут') +
-      ' и проходит онлайн или лично в Праге. Запись действительна после оплаты.'
+    () => 'Консультацию на русском языке проводит ' + esc(CFG.advisorName) + '.'
   ],
   /* Odpočet z první platby za program skončil 30. 11. 2026. Vstupní konzultace
      se neodečítá od ničeho, ani ta s Marcelem AI. Zadání Marcela: program je
@@ -709,8 +712,10 @@ const T = {
       CFG.advisorHours + ' hodin. ' + tr('heroFineCommon'),
     () => 'You can start talking to the AI consultant as soon as you have paid ' + money(CFG.advisorPrice) +
       ', and the link stays valid for ' + CFG.advisorHours + ' hours. ' + tr('heroFineCommon'),
+    /* Rusky jen Marcel AI: koordinátor mluví česky a anglicky. Marcel 31. 12. 2026. */
     () => 'Разговор с ' + esc(CFG.advisorName) + ' можно начать сразу после оплаты ' + money(CFG.advisorPrice) +
-      ', ссылка действует ' + ruHodin(CFG.advisorHours) + '. ' + tr('heroFineCommon')
+      ', ссылка действует ' + ruHodin(CFG.advisorHours) + '. Он говорит по-русски, ответит на все ваши вопросы ' +
+      'и полноценно заменяет настоящую консультацию.'
   ],
   heroStep2Eyebrow: ['Co Vás čeká pak', 'What comes next',
     'Что будет дальше'],
@@ -725,8 +730,7 @@ const T = {
       'after it. If you skip the consultation, you pay when you book the doctor.',
     () => 'Чтобы понять, подходит ли вам терапия, нужны анализы крови. Их результаты будут у врача, ' +
       'когда он встретится с вами лично или онлайн. Забор крови и осмотр вместе стоят ' + money(CFG.examPrice) +
-      '. Если вы выбираете вводную консультацию, эта сумма оплачивается после неё. Если вы её пропускаете, ' +
-      'оплата проходит сразу при записи к врачу.'
+      '. Эту сумму вы оплачиваете после консультации с ' + esc(CFG.advisorName) + ', когда выберете время осмотра.'
   ],
   heroStep2Reassure: [
     '<b>Ze vstupního screeningu nemusíte mít žádné obavy.</b> Ověřujeme jím, že je pro Vás terapie bezpečná a v jaké dávce začít.',
@@ -848,6 +852,11 @@ const T = {
   ],
   paidIntakeBtn: ['Pokračovat na vstupní dotazník', 'Continue to the intake questionnaire',
     'Перейти к вводной анкете'],
+  paidLifeBtn: ['Vyplnit krátký dotazník', 'Fill in a short questionnaire',
+    'Заполнить короткую анкету'],
+  paidLifeFine: ['Nespěchá to, odkaz máte i v e-mailu. Lékař si odpovědi přečte před vyšetřením.',
+    'There is no rush, you have the link in your email too. The doctor reads your answers before the examination.',
+    'Это не срочно, ссылка есть и в письме. Врач прочитает ваши ответы до осмотра.'],
   paidIntakeFine: ['Zbývá poslední krok, bez něj nemůžeme připravit žádanku ani podklady pro lékaře.',
     'One last step is left. Without it we cannot prepare the lab request form or the records for the doctor.',
     'Остался последний шаг, без него мы не сможем подготовить направление на анализы и данные для врача.'],
@@ -900,9 +909,9 @@ const T = {
     () => 'Записаться сразу к врачу за ' + money(CFG.examPrice)
   ],
   skipFine: [
-    'Vstupní konzultaci tím přeskočíte. Budeme ale potřebovat celý dotazník včetně rodného čísla, bez něj laboratoř žádanku na odběr nevystaví.',
-    'You will skip the initial consultation. We will still need the full questionnaire, including your Czech personal identification number (rodné číslo); without it the laboratory will not issue the lab request form.',
-    'Вводную консультацию вы при этом пропускаете. Но нам понадобится вся анкета, включая чешский личный номер (rodné číslo): без него лаборатория не оформит направление на анализы.'
+    'Vstupní konzultaci tím přeskočíte. Budeme ale potřebovat celý dotazník včetně rodného čísla, podle něj laboratoř vystaví žádanku na odběr. Když české rodné číslo nemáte, stačí to ve formuláři zaškrtnout.',
+    'You will skip the initial consultation. We will still need the full questionnaire, including your Czech personal identification number (rodné číslo), which the laboratory uses to issue the lab request form. If you do not have one, just tick that in the form.',
+    'Вводную консультацию вы при этом пропускаете. Но нам понадобится вся анкета, включая чешский личный номер (rodné číslo): по нему лаборатория оформит направление на анализы. Если его у вас нет, просто отметьте это в форме.'
   ],
 
   /* ── cena ── */
@@ -955,17 +964,20 @@ const T = {
     <p>The only difference is that you do not wait for a free slot. Whether the therapy is suitable is still always the doctor’s decision.</p>
     <p><b>The consultation does not end with talking.</b> What follows is the same as after a consultation with a live coordinator. It books you in for the <b>medical examination</b> and we send you a <b>lab request form for your blood draw</b>. You also receive client documentation from him, put together from what the two of you agree during the consultation.</p>
 `,
-    () => `<p><b>Не судите по названию. Общих ответов здесь не будет.</b> С вами говорит ${esc(CFG.advisorName)}, очень умный цифровой двойник нашего настоящего консультанта. Консультант сам обучил его на своём опыте и консультациях с клиентами.</p>
+    /* Rusky je Marcel AI jediná konzultace, kterou nabízíme, tak se rovnou říká,
+       že skutečnou konzultaci plně nahrazuje. Marcel 31. 12. 2026. */
+    () => `<p><b>${esc(CFG.advisorName)} полноценно заменяет настоящую консультацию.</b> Вы разберёте всё то же самое, что и с живым консультантом, на том же уровне и по-русски, и сможете спросить обо всём, о чём спросили бы при личной встрече. Наш координатор говорит только по-чешски и по-английски, поэтому консультацию на русском языке проводит ${esc(CFG.advisorName)}.</p>
+    <p><b>Общих ответов здесь не будет.</b> Это очень умный цифровой двойник нашего настоящего консультанта, который сам обучил его на своём опыте и консультациях с клиентами. ${esc(CFG.advisorName)} готов почти ко всему.</p>
     <p>Консультация длится примерно 30 минут, и она <b>индивидуальная</b>: в ней используются ваши реальные данные из e-скрининга, и на их основе вы получите конкретное предложение программы лечения вместе с ценой. Поэтому она и платная. Она начинается сразу после оплаты и доступна ${ruHodin(CFG.advisorHours)}, так что если вы сейчас спешите, ничего страшного: за это время к ней можно вернуться и пройти её ещё раз.</p>
-    <p>При этом она <b>полноценно заменяет</b> консультацию с живым координатором. Вы разберёте то же самое и на том же уровне и сможете спросить обо всём, о чём спросили бы при личной встрече. ${esc(CFG.advisorName)} готов почти ко всему.</p>
-    <p>Разница только в том, что не нужно ждать свободного времени. А подходит ли вам терапия, всегда решает врач.</p>
-    <p><b>Разговором консультация не заканчивается.</b> В конце вас ждёт то же, что и после консультации с живым координатором. ${esc(CFG.advisorName)} запишет вас на <b>врачебный осмотр</b>, а мы пришлём <b>направление на анализы крови</b>. Кроме того, вы получите пакет документов, составленный по тому, о чём вы договоритесь во время консультации.</p>
+    <p>Ждать свободного времени не нужно. А подходит ли вам терапия, всегда решает врач.</p>
+    <p><b>Разговором консультация не заканчивается.</b> В конце ${esc(CFG.advisorName)} запишет вас на <b>врачебный осмотр</b>, а мы пришлём <b>направление на анализы крови</b>. Кроме того, вы получите пакет документов, составленный по тому, о чём вы договоритесь во время консультации.</p>
 `
   ],
   advisorNeedScreening: [
     () => `<p class="fine">Konzultace navazuje na vyplněný e-screening: ${esc(CFG.advisorName)} mluví o Vašich konkrétních číslech. Vyplňte ho prosím nejdřív, nebo si vyberte konzultanta.</p>`,
     () => `<p class="fine">The consultation builds on a completed e-screening: ${esc(CFG.advisorName)} talks about your own numbers. Please complete the e-screening first, or choose a live coordinator instead.</p>`,
-    () => `<p class="fine">Для этой консультации нужен заполненный e-скрининг: ${esc(CFG.advisorName)} говорит о ваших конкретных показателях. Сначала заполните его, пожалуйста, или выберите консультацию с координатором.</p>`
+    () => `<p class="fine">Для этой консультации нужен заполненный e-скрининг: ${esc(CFG.advisorName)} говорит о ваших конкретных показателях. Заполните его, пожалуйста, это бесплатно и занимает несколько минут.</p>
+      <a class="btn pri" href="${esc(CFG.screeningUrl)}?lang=ru" style="margin-top:14px">Пройти e-скрининг</a>`
   ],
   advisorSoonNote: [
     () => `<b>${esc(CFG.advisorName)} se ještě dolaďuje</b>, objednat si ho zatím nejde,
@@ -975,8 +987,7 @@ const T = {
     to know in advance what to expect from him. Until we launch him, a live care coordinator will take you
     through the initial consultation; just choose online or in person in Prague above.`,
     () => `<b>${esc(CFG.advisorName)} ещё дорабатывается</b>, и заказать консультацию с ним пока нельзя,
-    но мы хотели, чтобы вы заранее знали, чего от него ждать. Пока мы его не запустили, вводную консультацию
-    с вами проведёт живой координатор лечения; просто выберите выше онлайн или лично в Праге.`
+    но мы хотели, чтобы вы заранее знали, чего от него ждать. Напишите нам на <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a>, и мы сообщим, как только он снова будет доступен.`
   ],
 
   /* ── termíny ── */
@@ -985,18 +996,23 @@ const T = {
   slotsEmpty: [
     () => `<b style="color:var(--ink)">Volné termíny jsou právě vyčerpané.</b> Zavolejte nám na ${esc(tel(CFG.phone))} nebo napište na <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a> a termín Vám najdeme a rezervujeme po telefonu.`,
     () => `<b style="color:var(--ink)">All slots are taken at the moment.</b> Call us on ${esc(tel(CFG.phone))} or write to <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a> and we will find a slot for you and book it over the phone.`,
-    () => `<b style="color:var(--ink)">Свободного времени сейчас нет.</b> Позвоните нам по номеру ${esc(tel(CFG.phone))} или напишите на <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a>, мы найдём для вас время и запишем вас по телефону.`
+    () => `<b style="color:var(--ink)">Свободного времени сейчас нет.</b> Напишите нам на <a href="mailto:${esc(CFG.email)}" style="color:var(--ink)">${esc(CFG.email)}</a>, мы найдём для вас время и запишем вас.`
   ],
   slotsFailed: [
     () => `<b style="color:var(--ink)">Termíny se nepodařilo načíst.</b> Zkuste to prosím znovu, nebo nám zavolejte na ${esc(tel(CFG.phone))} a termín Vám rezervujeme po telefonu.`,
     () => `<b style="color:var(--ink)">We could not load the available slots.</b> Please try again, or call us on ${esc(tel(CFG.phone))} and we will book a slot for you over the phone.`,
-    () => `<b style="color:var(--ink)">Не удалось загрузить свободное время.</b> Попробуйте, пожалуйста, ещё раз или позвоните нам по номеру ${esc(tel(CFG.phone))}, и мы запишем вас по телефону.`
+    () => `<b style="color:var(--ink)">Не удалось загрузить свободное время.</b> Попробуйте, пожалуйста, ещё раз или напишите нам на info@aeternumclinic.cz, и мы вас запишем.`
   ],
   slotsRetry: ['Načíst znovu', 'Try again', 'Загрузить ещё раз'],
   ariaDay: ['Den', 'Day',
     'День'],
   ariaTime: ['Čas', 'Time',
     'Время'],
+
+  /* ── jen rusky: k lékaři až po Marcelu AI ── */
+  ruNejdriv: ['', '', 'Записаться к врачу можно после консультации с Marcel AI. На ней вы разберёте терапию, программы и цены, а в конце он сам запишет вас на врачебный осмотр.'],
+  ruOveruji: ['', '', 'Проверяем вашу консультацию…'],
+  ruNeovereno: ['', '', 'Не удалось проверить, прошли ли вы консультацию с Marcel AI. Попробуйте, пожалуйста, ещё раз.'],
 
   /* ── formulář ── */
   pickedAdvisor: [
@@ -1081,14 +1097,26 @@ const T = {
   labSecTitle: ['Údaje pro laboratoř', 'Details for the laboratory',
     'Данные для лаборатории'],
   labSecFine: [
-    'Bez nich laboratoř žádanku na odběr nevystaví. Rodné číslo posíláme jen jí, v e-mailech ho nikdy neuvádíme, a když rezervaci nezaplatíte, smažeme ho.',
-    'Without them the laboratory will not issue the lab request form. We pass your personal identification number to the laboratory only, we never put it in an email, and if you do not pay for the booking we delete it.',
-    'Без них лаборатория не оформит направление на анализы. Личный номер мы передаём только ей, никогда не указываем его в письмах, а если вы не оплатите запись, удалим его.'
+    'Laboratoř je potřebuje na žádanku k odběru. Rodné číslo posíláme jen jí, v e-mailech ho nikdy neuvádíme, a když rezervaci nezaplatíte, smažeme ho.',
+    'The laboratory needs them for the lab request form. We pass your personal identification number to the laboratory only, we never put it in an email, and if you do not pay for the booking we delete it.',
+    'Они нужны лаборатории для направления на анализы. Личный номер мы передаём только ей, никогда не указываем его в письмах, а если вы не оплатите запись, удалим его.'
   ],
   lblBirthDate: ['Datum narození', 'Date of birth',
     'Дата рождения'],
   lblBirthNumber: ['Rodné číslo', 'Personal identification number (rodné číslo)',
     'Чешский личный номер (rodné číslo)'],
+  bezRc: ['Nemám české rodné číslo', 'I do not have a Czech personal identification number',
+    'У меня нет чешского личного номера (rodné číslo)'],
+  bezRcFine: ['Žádanku pro Vás vystavíme ručně a pošleme ji e-mailem. Nic dalšího od Vás nepotřebujeme.',
+    'We will issue the lab request form for you by hand and email it to you. We do not need anything else from you.',
+    'Направление на анализы мы оформим для вас вручную и пришлём по электронной почте. Больше ничего от вас не нужно.'],
+  lblSex: ['Pohlaví (kvůli žádance do laboratoře)', 'Sex (for the lab request form)',
+    'Пол (для направления в лабораторию)'],
+  sexF: ['žena', 'female', 'женский'],
+  sexM: ['muž', 'male', 'мужской'],
+  errSex: ['Vyberte prosím pohlaví, laboratoř ho potřebuje na žádanku.',
+    'Please choose your sex, the laboratory needs it for the request form.',
+    'Выберите, пожалуйста, пол: он нужен лаборатории для направления.'],
   phBirthNumber: ['bez lomítka', 'no slash',
     'без косой черты'],
   lblHeight: ['Výška (cm)', 'Height (cm)',
@@ -1158,9 +1186,9 @@ const T = {
     () => `После оплаты, пожалуйста, не закрывайте это окно: ссылка на консультацию откроется прямо здесь и одновременно придёт на e-mail. Она действует ${ruHodin(CFG.advisorHours)}, так что спешить некуда.`
   ],
   holdNoteSlot: [
-    x => `Po zaplacení prosím nezavírejte toto okno, čeká na Vás ještě krátký vstupní dotazník. Termín Vám držíme ${x}. Jakmile platba dorazí, pošleme Vám potvrzení a pozvánku do kalendáře.`,
-    x => `Please do not close this window after paying; a short intake questionnaire is still waiting for you. We are holding the slot ${x}. As soon as your payment arrives, we will send you a confirmation and a calendar invitation.`,
-    x => `После оплаты, пожалуйста, не закрывайте это окно: вас ждёт ещё короткая вводная анкета. Мы держим это время для вас ${x}. Как только оплата поступит, мы пришлём вам подтверждение и приглашение в календарь.`
+    x => `Po zaplacení prosím nezavírejte toto okno, uvidíte v něm potvrzení. Termín Vám držíme ${x}. Jakmile platba dorazí, pošleme Vám potvrzení a pozvánku do kalendáře.`,
+    x => `Please do not close this window after paying; your confirmation will appear here. We are holding the slot ${x}. As soon as your payment arrives, we will send you a confirmation and a calendar invitation.`,
+    x => `После оплаты, пожалуйста, не закрывайте это окно: здесь появится подтверждение. Мы держим это время для вас ${x}. Как только оплата поступит, мы пришлём вам подтверждение и приглашение в календарь.`
   ],
   nextupTitle: ['Co se stane po zaplacení', 'What happens after you pay',
     'Что будет после оплаты'],
@@ -1174,7 +1202,7 @@ const T = {
           dostanete léčivo rovnou u nás, hned po podpisu smlouvy, při online vyšetření
           Vám obratem přijde e-recept.</li>`,
     () => `<li>You will get the <b>lab request form for your blood draw</b> and the confirmation of your slot
-          by email straight away.</li>
+          by email <b>within 24 hours</b>.</li>
         <li>Along with it comes your client documentation: the <b>informed consent form</b> and a
           <b>draft Healthcare Agreement</b>. These are signed on the day of the medical examination.</li>
         <li>Take the lab request form to a Synlab collection point, at the latest two days before the
@@ -1237,12 +1265,12 @@ const T = {
   errGenericCall: [
     () => 'Nepodařilo se to. Zkuste to prosím znovu, nebo zavolejte na ' + CFG.phone + '.',
     () => 'That did not work. Please try again, or call us on ' + CFG.phone + '.',
-    () => 'Не получилось. Попробуйте, пожалуйста, ещё раз или позвоните нам по номеру ' + tel(CFG.phone) + '.'
+    () => 'Не получилось. Попробуйте, пожалуйста, ещё раз или напишите нам на info@aeternumclinic.cz.'
   ],
   errGenericBook: [
     () => 'Rezervaci se nepodařilo dokončit. Zkuste to prosím znovu, nebo nám zavolejte na ' + CFG.phone + '.',
     () => 'The booking could not be completed. Please try again, or call us on ' + CFG.phone + '.',
-    () => 'Не удалось завершить запись. Попробуйте, пожалуйста, ещё раз или позвоните нам по номеру ' + tel(CFG.phone) + '.'
+    () => 'Не удалось завершить запись. Попробуйте, пожалуйста, ещё раз или напишите нам на info@aeternumclinic.cz.'
   ],
 
   /* ── dokumenty ── */
@@ -1260,8 +1288,12 @@ const T = {
   labDoneLead: ['Žádanku na odběr Vám pošleme po vstupní konzultaci a uhrazení vstupního screeningu.',
     'We will send you the lab request form after the initial consultation, once the initial screening has been paid for.',
     'Направление на анализы мы пришлём после вводной консультации и оплаты первичного скрининга.'],
-  labDoneShowSlot: ['Zobrazit termín konzultace', 'Show the consultation slot',
-    'Показать время консультации'],
+  /* U vyšetření už je zaplaceno, žádanka se vystavuje hned. */
+  labDoneLeadExam: ['Děkujeme, máme všechno. Žádanku na odběr Vám pošleme e-mailem, nejpozději do 24 hodin.',
+    'Thank you, we have everything. We will email you the lab request form within 24 hours.',
+    'Спасибо, у нас есть всё нужное. Направление на анализы мы пришлём по электронной почте не позднее чем через 24 часа.'],
+  labDoneShowSlot: ['Zobrazit můj termín', 'Show my slot',
+    'Показать мою запись'],
   labDoneClose: ['Děkujeme, toto okno už můžete zavřít.', 'Thank you. You can close this window now.',
     'Спасибо, это окно уже можно закрыть.'],
   intakeEyebrow: ['Poslední krok', 'Last step',
@@ -1408,6 +1440,16 @@ const T = {
   lifeDoneLead: ['Lékař i trenér si to přečtou před Vaším vyšetřením, takže se Vás na to nebudeme ptát znovu.',
     'The doctor and the trainer will read it before your examination, so we will not ask you again.',
     'Врач и тренер прочитают их до вашего осмотра, поэтому снова спрашивать об этом мы не будем.'],
+  labOpenLead: ['Chybí nám údaje pro laboratoř a lékaře. Bez nich nemůžeme připravit žádanku na odběr.',
+    'We are missing the details for the laboratory and the doctor. Without them we cannot prepare the lab request form.',
+    'Нам не хватает данных для лаборатории и врача. Без них мы не сможем подготовить направление на анализы.'],
+  lifeOpenLead: ['Řekněte nám něco o tom, jak žijete. Lékař a trenér z toho staví Váš program. Zabere to pár minut a nespěchá to.',
+    'Tell us something about how you live. The doctor and the trainer build your programme from it. It takes a few minutes and there is no rush.',
+    'Расскажите нам немного о том, как вы живёте. По этим ответам врач и тренер составят вашу программу. Это займёт несколько минут, спешить не нужно.'],
+  lifeOpenBtn: ['Vyplnit dotazník', 'Fill in the questionnaire',
+    'Заполнить анкету'],
+  lifeBackBtn: ['Zpět na můj termín', 'Back to my slot',
+    'Назад к моей записи'],
   lifeEyebrow: ['Ještě pár otázek', 'A few more questions',
     'Ещё несколько вопросов'],
   lifeTitle: ['Jak žijete', 'How you live',
@@ -1433,15 +1475,23 @@ const T = {
   mGoneFine: [
     () => `Zavolejte nám na ${esc(CFG.phone)} nebo napište na ${esc(CFG.email || 'info@aeternumclinic.cz')}.`,
     () => `Call us on ${esc(CFG.phone)} or write to ${esc(CFG.email || 'info@aeternumclinic.cz')}.`,
-    () => `Позвоните нам по номеру ${esc(tel(CFG.phone))} или напишите на ${esc(CFG.email || 'info@aeternumclinic.cz')}.`
+    () => `Напишите нам на ${esc(CFG.email || 'info@aeternumclinic.cz')}.`
   ],
   mCancelled: ['Zrušeno', 'Cancelled',
     'Отменено'],
   mCancelledTitle: ['Termín jsme zrušili', 'We have cancelled the slot',
     'Мы отменили вашу запись'],
-  mCancelledLead: ['Potvrzení jsme poslali e-mailem. Uhrazený poplatek nepropadá, převedeme ho na nový termín.',
-    'We have sent the confirmation by email. The fee you paid is not lost; we will transfer it to a new slot.',
-    'Подтверждение мы отправили на e-mail. Ваша оплата не пропадает, мы перенесём её на новую запись.'],
+  /* Nezaplacená rezervace: o penězích se nemluví, žádné nedorazily. */
+  mCancelledLead: ['Potvrzení jsme poslali e-mailem. Nic jste neplatil(a), termín se jen uvolnil.',
+    'We have sent the confirmation by email. Nothing had been paid, so the slot has simply been released.',
+    'Подтверждение мы отправили на e-mail. Оплаты не было, это время просто освободилось.'],
+  mCancelledPaid: ['Potvrzení jsme poslali e-mailem. Uhrazený poplatek nepropadá, převedeme ho na nový termín. Napište nám, kdy se Vám to hodí, a nový termín Vám potvrdíme. Znovu nic neplatíte.',
+    'We have sent the confirmation by email. The fee you paid is not lost; we will transfer it to a new slot. Write to us with a time that suits you and we will confirm the new slot. You do not pay again.',
+    'Подтверждение мы отправили на e-mail. Ваша оплата не пропадает, мы перенесём её на новую запись. Напишите нам, какое время вам подходит, и мы подтвердим новую запись. Платить ещё раз не нужно.'],
+  mWriteUsBtn: ['Napsat nám, kdy se mi to hodí', 'Write to us with a time that suits me',
+    'Написать, какое время мне подходит'],
+  mWriteUsSubject: ['Nový termín po zrušení', 'New slot after a cancellation',
+    'Новая запись после отмены'],
   mPickNewBtn: ['Vybrat nový termín', 'Choose a new slot',
     'Выбрать новое время'],
   mMoved: ['Přesunuto', 'Rescheduled',
@@ -1456,13 +1506,18 @@ const T = {
   mMovedMail: ['Potvrzení a novou pozvánku do kalendáře jsme poslali e-mailem.',
     'We have sent the confirmation and a new calendar invitation by email.',
     'Подтверждение и новое приглашение в календарь мы отправили на e-mail.'],
+  /* Délka chodí ze serveru: vyšetření má 40 minut, konzultace 30. */
   mHeadLine: [
-    (typ, st) => `${typ === 'online' ? 'Online' : 'Osobně v Praze'} · ${CFG.duration} minut${st === 'čeká na platbu' ? ' · čeká na úhradu' : ''}`,
-    (typ, st) => `${typ === 'online' ? 'Online' : 'In person in Prague'} · ${CFG.duration} minutes${st === 'čeká na platbu' ? ' · awaiting payment' : ''}`,
-    (typ, st) => `${typ === 'online' ? 'Онлайн' : 'Лично в Праге'} · ${tr('unitMinutes', CFG.duration)}${st === 'čeká na platbu' ? ' · ожидает оплаты' : ''}`
+    (typ, st, n) => `${typ === 'online' ? 'Online' : 'Osobně v Praze'} · ${tr('unitMinutes', n)}${st === 'čeká na platbu' ? ' · čeká na úhradu' : ''}`,
+    (typ, st, n) => `${typ === 'online' ? 'Online' : 'In person in Prague'} · ${tr('unitMinutes', n)}${st === 'čeká na platbu' ? ' · awaiting payment' : ''}`,
+    (typ, st, n) => `${typ === 'online' ? 'Онлайн' : 'Лично в Праге'} · ${tr('unitMinutes', n)}${st === 'čeká na platbu' ? ' · ожидает оплаты' : ''}`
   ],
+  mNoSlotTitle: ['Termín ještě není přidělený', 'The slot has not been assigned yet',
+    'Время ещё не назначено'],
+  mNoSlotLead: ['Klinika Vám ho potvrdí e-mailem.', 'The clinic will confirm it by email.',
+    'Клиника подтвердит его по электронной почте.'],
   mPastNoChange: [
-    () => `${isExam() ? 'Tohle vyšetření' : 'Tahle konzultace'} už proběhlo, online ho přesunout nejde.`,
+    () => isExam() ? 'Tohle vyšetření už proběhlo, online ho přesunout nejde.' : 'Tahle konzultace už proběhla, online ji přesunout nejde.',
     () => `This ${isExam() ? 'examination' : 'consultation'} has already taken place, so it cannot be rescheduled online.`,
     () => (isExam() ? 'Этот осмотр уже прошёл, перенести его онлайн нельзя.' : 'Эта консультация уже прошла, перенести её онлайн нельзя.')
   ],
@@ -1476,7 +1531,7 @@ const T = {
   mCallUs: [
     () => ` Zavolejte nám na ${esc(CFG.phone)} a domluvíme se.`,
     () => ` Call us on ${esc(CFG.phone)} and we will sort it out.`,
-    () => ` Позвоните нам по номеру ${esc(tel(CFG.phone))}, и мы договоримся.`
+    () => ` Напишите нам на info@aeternumclinic.cz, и мы договоримся.`
   ],
   mPickNew: ['Vyberte nový termín', 'Choose a new slot',
     'Выберите новое время'],
@@ -1487,6 +1542,9 @@ const T = {
   mCancelAsk: ['Opravdu termín zrušit? Uhrazený poplatek nepropadá, převedeme ho na nový termín.',
     'Are you sure you want to cancel the slot? The fee you paid is not lost; we will transfer it to a new slot.',
     'Вы действительно хотите отменить запись? Ваша оплата не пропадает, мы перенесём её на новую запись.'],
+  mCancelAskFree: ['Opravdu termín zrušit? Zatím jste nic neplatil(a), jen se uvolní.',
+    'Are you sure you want to cancel the slot? Nothing has been paid yet, so it will simply be released.',
+    'Вы действительно хотите отменить запись? Оплаты ещё не было, время просто освободится.'],
   mCancelBtn: ['Zrušit rezervaci', 'Cancel the booking',
     'Отменить запись'],
   mMissedFine: ['Původní konzultace proběhla bez Vás, nový termín si vyberte, kdy se Vám hodí. Platit znovu nic nebudete.',
@@ -1516,7 +1574,7 @@ const T = {
     'Не удалось сохранить подтверждение. Попробуйте, пожалуйста, ещё раз.'],
 
   /* ── chyby při rezervaci ── */
-  errPickTime: ['Vyberte prosím čas konzultace.', 'Please choose a time for the consultation.',
+  errPickTime: ['Vyberte prosím čas.', 'Please choose a time.',
     'Выберите, пожалуйста, время.'],
   errName: ['Vyplňte prosím jméno.', 'Please fill in your first name.',
     'Укажите, пожалуйста, имя.'],
@@ -1582,6 +1640,25 @@ const isExam = () => S.kind === 'exam';
 const kindPrice = () => isExam() ? CFG.examPrice : CFG.price;
 const blank = () => ({ sid: newSid(), kind: urlKind(), lang: LANG, screeningId: URLP.get('id') || '', conditional: '', a: {}, booking: { type: null, slot: null, day: null }, manage: null });
 let S = blank();
+/* Rusky se k lékaři chodí jen přes Marcela AI a konzultace je jen s ním:
+   koordinátor mluví česky a anglicky. Zadání Marcela 31. 12. 2026. Kdo Marcelem AI
+   prošel, pozná se z `lookup` (advisorOk), a stejně to hlídá i server v hold_.
+   Rozjeté platby, zaplacené rezervace a správy termínu z e-mailu se to netýká. */
+const ruBezMarcela = () => isRu() && urlKind() === 'exam' && !S.advisorOk && !URLP.get('paid');
+/* Souhlas platí pro to, u čeho ho klient dal. „Nárok na vrácení zaniká“ znamená
+   u konzultace něco jiného než u vyšetření, takže se s jinou objednávkou
+   zaškrtává znovu. Vyplněné údaje zůstávají. */
+function bezSouhlasu() { ['bookConsent', 'startNow', 'termsConsent'].forEach(k => { delete S.a[k]; }); }
+function srovnejDruh() {
+  if (S.manage || S.booking.hold || S.booking.paid) return;
+  const druh = ruBezMarcela() ? 'consult' : urlKind();
+  if (S.kind !== druh) {
+    S.kind = druh; bezSouhlasu();
+    S.booking = { type: null, slot: null, day: null };
+    slotCache = null;
+  }
+  if (isRu() && !isExam()) { S.booking.type = 'advisor'; S.booking.slot = null; }
+}
 function save() { try { sessionStorage.setItem(CFG.storageKey, JSON.stringify(S)); } catch (e) {} }
 function load() { try { const raw = sessionStorage.getItem(CFG.storageKey); if (raw) S = Object.assign(blank(), JSON.parse(raw)); } catch (e) {} }
 
@@ -1614,6 +1691,9 @@ const dateLong = d => isEn() ? `${DOW_EN[d.getDay()]} ${d.getDate()} ${MON_EN[d.
   : isRu() ? `${DOW_RU[d.getDay()]}, ${d.getDate()} ${MON_RU[d.getMonth()]}`
   : `${DOW[d.getDay()]} ${d.getDate()}. ${MON[d.getMonth()]}`;
 let slotCache = null, slotsFailed = false, pollTimer = null;
+/* Hláška, která musí přežít překreslení: zabraný termín se hned načítá znovu
+   a do 31. 12. 2026 se tím vysvětlení smazalo dřív, než si ho klient přečetl. */
+let hlaska = '';
 
 /* Odkazy na Marcela AI a na správu termínu posílá server bez jazyka, ruský
    klient by na nich spadl do češtiny. */
@@ -1635,6 +1715,15 @@ function verifyHTML() {
       return `<div class="${cls}"><span class="dot"></span><span>${esc(t)}</span></div>`;
     }).join('')}</div>
   </div>`;
+}
+
+/* Panel do okna. Na telefonu je pod úvodním textem, takže po návratu z brány
+   klient viděl jen nadpis a potvrzení o obrazovku níž. */
+function ukazPanel() {
+  const p = $('#panel'); if (!p) return;
+  const y = p.getBoundingClientRect().top;
+  if (y >= 0 && y < window.innerHeight * .35) return;
+  window.scrollTo({ top: Math.max(0, y + window.scrollY - 84), behavior: 'auto' });
 }
 
 function panelHTML() {
@@ -1660,13 +1749,18 @@ function panelHTML() {
       ${kdy ? `<p class="lead" style="margin-top:14px">${kdy}</p>` : ''}
       <p class="lead" style="margin-top:12px">${tr('paidLead', S.a.email || tr('yourMail'))}</p>
       ${B.needsData ? `<button type="button" class="btn pri" data-act="labnow" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))">${tr('paidIntakeBtn')}</button>
-      <p class="fine" style="margin-top:10px">${tr('paidIntakeFine')}</p>` : ''}
-      ${B.manageUrl ? `<a class="btn ghost" href="${esc(odkazRu(B.manageUrl))}" style="margin-top:clamp(${B.needsData ? '10px,calc(.9*var(--u)),calc(14px*var(--k))' : '18px,calc(1.5*var(--u)),calc(28px*var(--k))'})">${tr('manageLinkBtn')}</a>` : ''}
+      <p class="fine" style="margin-top:10px">${tr('paidIntakeFine')}</p>`
+      : B.needsLifestyle ? `<button type="button" class="btn pri" data-act="lifenow" style="margin-top:clamp(18px,calc(1.5*var(--u)),calc(28px*var(--k)))">${tr('paidLifeBtn')}</button>
+      <p class="fine" style="margin-top:10px">${tr('paidLifeFine')}</p>` : ''}
+      ${B.manageUrl ? `<a class="btn ghost" href="${esc(odkazRu(B.manageUrl))}" style="margin-top:clamp(${B.needsData || B.needsLifestyle ? '10px,calc(.9*var(--u)),calc(14px*var(--k))' : '18px,calc(1.5*var(--u)),calc(28px*var(--k))'})">${tr('manageLinkBtn')}</a>` : ''}
       <p class="fine" style="margin-top:14px">${lhutaVeta(B.minHours, B.lateForfeits)}</p></div>`;
   }
   if (S.verifying && B.hold) return verifyHTML();
   if (B.hold) return paymentHTML();
   if (nizkeBmi()) return stopHTML();
+  if (S.overuji) return `<p class="skel-note" style="margin-top:0"><span class="sp dark"></span><span>${tr('ruOveruji')}</span></p>`;
+  if (S.neovereno) return `<p class="emptyslots">${tr('ruNeovereno')}</p>
+    <button type="button" class="btn ghost" data-act="overitznovu" style="margin-top:14px">${tr('slotsRetry')}</button>`;
 
   /* U vyšetření se nevybírá mezi AI a člověkem — vyšetřuje lékař. Volí se
      jen forma, a to obě: lékař má v obou případech stejné podklady. */
@@ -1678,7 +1772,15 @@ function panelHTML() {
         <button type="button" data-btype="osobne" aria-pressed="${B.type === 'osobne'}">${tr('optInPerson')}</button>
       </div>
       ${B.type ? slotsHTML() : `<p class="fine" style="margin-top:16px">${tr('examPickForm')}</p>`}
-      ${!S.odkonzultace ? '' : `<p class="fine" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">${tr('backToConsultAsk')}<button type="button" class="linkbtn" data-act="radejikonzultace">${tr('backToConsultLink')}</button></p>`}`;
+      ${!S.odkonzultace || isRu() ? '' : `<p class="fine" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">${tr('backToConsultAsk')}<button type="button" class="linkbtn" data-act="radejikonzultace">${tr('backToConsultLink')}</button></p>`}`;
+  }
+
+  /* Rusky není z čeho vybírat: konzultace je s Marcelem AI a bez zkratky k lékaři. */
+  if (isRu()) {
+    return `<h3 class="grad" style="margin-top:0">${tr('consultPanelTitle')}<br>${esc(CFG.advisorName)}</h3>
+      ${priceHTML('advisor')}
+      ${ruBezMarcela() ? `<p class="fine" style="margin:0 0 18px;padding:12px 14px;border:1px solid #F0D3A0;background:#FDF6EA;border-radius:12px;text-align:left">${tr('ruNejdriv')}</p>` : ''}
+      ${advisorHTML()}`;
   }
 
   const ai = CFG.advisorEnabled || CFG.advisorSoon;
@@ -1868,7 +1970,7 @@ function formHTML() {
     ${jazykVysetreniHTML()}<button type="button" class="btn pri" id="bookBtn"${ai || slot ? '' : ' disabled'}>${ai ? tr('bookBtnAdvisor') : tr('bookBtnSlot')}</button>
     ${ai ? '' : `<p class="fine" style="margin-top:12px">${lhutaVeta()}</p>`}
     ${podminkyVeta()}
-    <span class="err" id="bookErr" role="alert"></span></div>`;
+    <span class="err" id="bookErr" role="alert">${esc(hlaska)}</span></div>`;
 }
 
 function jazykVysetreniHTML() {
@@ -1900,10 +2002,57 @@ function rcOcistit(v) { return String(v || '').replace(/[\s\/]/g, ''); }
    Zbytek anamnézy (léky, alergie, životní styl) zjistí lékař při vyšetření;
    držet kvůli tomu klienta u dvacetipoložkového formuláře před platbou nemá
    smysl a nic to neurychlí. */
+/* Stejná kontrola jako rcCheck_ ve skriptu: ať se klient dozví, co je špatně,
+   u políčka, a ne až obecnou chybou po odeslání. */
+function rcKontrola(raw, dob) {
+  const t = rcOcistit(raw);
+  if (!/^\d{9,10}$/.test(t)) return 'format';
+  let mm = +t.slice(2, 4);
+  const yy = +t.slice(0, 2), dd = +t.slice(4, 6);
+  if (t.length === 10) {
+    const n = +t.slice(0, 9), c = +t[9];
+    if (!((+t % 11 === 0) || ((n % 11) === 10 && c === 0))) return 'checksum';
+  }
+  if (mm > 70) mm -= 70; else if (mm > 50) mm -= 50; else if (mm > 20) mm -= 20;
+  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return 'checksum';
+  const rok = t.length === 9 ? 1900 + yy : (yy < 54 ? 2000 + yy : 1900 + yy);
+  const p = String(dob || '').split('-').map(Number);
+  return p[0] !== rok || p[1] !== mm || p[2] !== dd ? 'dob' : '';
+}
+/* Chyba v totožnosti pro žádanku, nebo prázdno. Kdo české rodné číslo nemá,
+   zaškrtne to; pohlaví pak neplyne z čísla, tak se na ně ptáme, když ho
+   neznáme ze screeningu. */
+function rcChyba() {
+  const a = S.a;
+  if (a.noRc) return S.hasSex || a.sex ? '' : tr('errSex');
+  const k = rcKontrola(a.birthNumber, a.birthDate);
+  return !k ? '' : k === 'format' ? tr('errBirthNumber') : pick(MANAGE_ERRORS[k === 'dob' ? 'rc_dob' : 'rc_invalid']);
+}
+/* Rodné číslo, zaškrtávátko „nemám ho“ a v tom případě pohlaví. Sdílí to
+   objednávka vyšetření i dotazník po platbě. */
+function rcHTML() {
+  const a = S.a;
+  return `${a.noRc ? '' : `<div class="ufrow one">${uf('birthNumber', tr('lblBirthNumber'), { inputmode: 'numeric', placeholder: tr('phBirthNumber') })}</div>`}
+    <label class="cbox"><input type="checkbox" id="c-norc" data-consent="noRc" ${a.noRc ? 'checked' : ''}><span class="box">${icon('i-check')}</span>
+      <span>${tr('bezRc')}</span></label>
+    ${!a.noRc ? '' : `<p class="fine">${tr('bezRcFine')}</p>
+    ${S.hasSex ? '' : `<p class="small-caps">${tr('lblSex')}</p>
+    <div class="seg2" role="group" aria-label="${tr('lblSex')}" style="margin:0 0 18px">
+      <button type="button" data-sex="F" aria-pressed="${a.sex === 'F'}">${tr('sexF')}</button>
+      <button type="button" data-sex="M" aria-pressed="${a.sex === 'M'}">${tr('sexM')}</button>
+    </div>`}`}`;
+}
+/* Totožnost pro server: buď rodné číslo, nebo `noRc` a pohlaví. */
+function rcPayload() {
+  const a = S.a;
+  if (!a.noRc) return { birthNumber: rcOcistit(a.birthNumber) };
+  return S.hasSex || !a.sex ? { noRc: true } : { noRc: true, sex: a.sex };
+}
+
 function examFieldsError() {
   const a = S.a;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthDate || '')) return tr('errBirthDate');
-  if (!/^\d{9,10}$/.test(rcOcistit(a.birthNumber))) return tr('errBirthNumber');
+  const rc = rcChyba(); if (rc) return rc;
   if (!(Number(a.height) > 0 && Number(a.weight) > 0)) {
     const h = Number(a.height), w = Number(a.weight);
     if (!(h >= 120 && h <= 230)) return tr('errHeight');
@@ -1913,9 +2062,7 @@ function examFieldsError() {
   return '';
 }
 function examFieldsPayload() {
-  const a = S.a, out = {
-    birthDate: a.birthDate, birthNumber: rcOcistit(a.birthNumber), labConsent: true
-  };
+  const a = S.a, out = Object.assign({ birthDate: a.birthDate, labConsent: true }, rcPayload());
   if (Number(a.height) > 0) out.height = Number(a.height);
   if (Number(a.weight) > 0) out.weight = Number(a.weight);
   return out;
@@ -1925,8 +2072,8 @@ function examFieldsHTML() {
   const miry = !(Number(S.a.height) > 0 && Number(S.a.weight) > 0);
   return `<p class="fsec">${tr('labSecTitle')}</p>
     <p class="fine">${tr('labSecFine')}</p>
-    <div class="ufrow">${uf('birthDate', tr('lblBirthDate'), { type: 'date' })}
-      ${uf('birthNumber', tr('lblBirthNumber'), { inputmode: 'numeric', placeholder: tr('phBirthNumber') })}</div>
+    <div class="ufrow one">${uf('birthDate', tr('lblBirthDate'), { type: 'date' })}</div>
+    ${rcHTML()}
     ${miry ? `<div class="ufrow">${uf('height', tr('lblHeight'), { type: 'number', inputmode: 'numeric', placeholder: '168' })}
       ${uf('weight', tr('lblWeight'), { type: 'number', inputmode: 'numeric', placeholder: '92' })}</div>` : ''}
     <label class="cbox"><input type="checkbox" id="c-lab" data-consent="labConsent" ${S.a.labConsent ? 'checked' : ''}><span class="box">${icon('i-check')}</span>
@@ -2014,7 +2161,7 @@ function paymentHTML() {
 function backStep() {
   const box = document.getElementById('panelBack');
   if (!box) return;
-  const ukazat = isExam() && !S.manage && !S.booking.hold && !S.booking.paid;
+  const ukazat = isExam() && !isRu() && !S.manage && !S.booking.hold && !S.booking.paid;
   box.innerHTML = !ukazat ? '' :
     `<button type="button" class="round" data-act="radejikonzultace" aria-label="${esc(tr('backStepAria'))}" title="${esc(tr('backStepAria'))}">${icon('i-back')}</button>`;
 }
@@ -2045,11 +2192,11 @@ async function submitReschedule(btn) {
     const j = await api('reschedule', { vs: M.vs, t: M.t, slot }, 30000);
     S.manage = Object.assign({}, M, { done: 'reschedule', slot: j.slot || slot });
     S.booking.slot = null;
-    rerender();
+    rerender(); ukazPanel();
   } catch (x) {
     btn.disabled = false; btn.textContent = tr('btnMove');
     err(manageError(x));
-    if (x && x.code === 'slot_taken') { slotCache = null; S.booking.slot = null; loadSlots(); }
+    if (x && x.code === 'slot_taken') { hlaska = manageError(x); slotCache = null; S.booking.slot = null; loadSlots(); }
   }
 }
 
@@ -2060,7 +2207,7 @@ async function submitCancel(btn) {
   try {
     await api('cancel', { vs: M.vs, t: M.t }, 30000);
     S.manage = Object.assign({}, M, { done: 'cancel' });
-    rerender();
+    rerender(); ukazPanel();
   } catch (x) {
     btn.disabled = false; btn.textContent = tr('btnCancelYes');
     err(manageError(x));
@@ -2076,7 +2223,7 @@ const MANAGE_ERRORS = {
     'Мы не смогли найти эту запись.'],
   too_late: ['Termín je příliš blízko. Zavolejte nám prosím, domluvíme se.',
     'The slot is too close now. Please call us and we will sort it out.',
-    'До начала осталось слишком мало времени. Позвоните нам, пожалуйста, и мы договоримся.'],
+    'До начала осталось слишком мало времени. Напишите нам, пожалуйста, и мы договоримся.'],
   slot_taken: ['Tento termín už je bohužel zabraný. Vyberte prosím jiný.',
     'That slot has been taken. Please choose another one.',
     'Это время уже занято. Выберите, пожалуйста, другое.'],
@@ -2092,10 +2239,10 @@ const MANAGE_ERRORS = {
     'Проверьте, пожалуйста, адрес и почтовый индекс.'],
   bad_height: ['Chybí nám výška z e-screeningu. Zavolejte prosím na +420 775 481 700.',
     'We are missing your height from the e-screening. Please call us on +420 775 481 700.',
-    'В e-скрининге не хватает вашего роста. Позвоните нам, пожалуйста, по номеру +420 775 481 700.'],
+    'В e-скрининге не хватает вашего роста. Напишите нам, пожалуйста, на info@aeternumclinic.cz.'],
   bad_weight: ['Chybí nám váha z e-screeningu. Zavolejte prosím na +420 775 481 700.',
     'We are missing your weight from the e-screening. Please call us on +420 775 481 700.',
-    'В e-скрининге не хватает вашего веса. Позвоните нам, пожалуйста, по номеру +420 775 481 700.'],
+    'В e-скрининге не хватает вашего веса. Напишите нам, пожалуйста, на info@aeternumclinic.cz.'],
   bad_birthdate: ['Zkontrolujte prosím datum narození.', 'Please check your date of birth.',
     'Проверьте, пожалуйста, дату рождения.'],
   bad_name: ['Vyplňte jméno i příjmení.', 'Please fill in both your first name and your surname.',
@@ -2134,7 +2281,7 @@ function labFormHTML() {
   const M = S.manage;
   if (M.dataDone) return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('thanks')}</span>
     <h3>${tr('labDoneTitle')}</h3>
-    <p class="lead" style="margin-top:14px">${tr('labDoneLead')}</p>
+    <p class="lead" style="margin-top:14px">${tr(isExam() ? 'labDoneLeadExam' : 'labDoneLead')}</p>
     <button type="button" class="btn ghost" style="margin-top:20px" data-act="mskipdata">${tr('labDoneShowSlot')}</button>
     <p class="fine" style="margin-top:14px">${tr('labDoneClose')}</p></div>`;
 
@@ -2145,7 +2292,7 @@ function labFormHTML() {
         ${uf('surname', tr('lblIdSurname'), { autocomplete: 'family-name', placeholder: 'Nováková' })}</div>
       <p class="fine" style="margin:-6px 0 14px">${tr('nameFine')}</p>
       <div class="ufrow one">${uf('birthDate', tr('lblBirthDate'), { type: 'date' })}</div>
-      <div class="ufrow one">${uf('birthNumber', tr('lblBirthNumber'), { inputmode: 'numeric', placeholder: tr('phBirthNumber') })}</div>
+      ${rcHTML()}
       <div class="ufrow one">${uf('insurance', tr('lblInsurance'), { placeholder: 'VZP / 111' })}</div>
       <div class="ufrow one">${uf('street', tr('lblStreet'), { autocomplete: 'street-address', placeholder: 'Chlumčanského 497/5' })}</div>
       <div class="ufrow one">${uf('city', tr('lblCity'), { autocomplete: 'address-level2', placeholder: 'Praha 8-Libeň' })}</div>
@@ -2170,6 +2317,7 @@ function labFormHTML() {
       <label class="cbox"><input type="checkbox" id="c-lab" data-consent="labConsent" ${S.a.labConsent ? 'checked' : ''}><span class="box">${icon('i-check')}</span>
         <span>${tr('consentLab')}</span></label>
       <button type="button" class="btn pri" id="labBtn">${tr('labSendBtn')}</button>
+      <button type="button" class="btn ghost" style="margin-top:10px" data-act="mcancelmode">${tr('lifeBackBtn')}</button>
       <span class="err" id="manageErr" role="alert"></span>
       <p class="fine">${tr('labRcFine')}</p>
     </div>`;
@@ -2204,7 +2352,8 @@ function lifestyleFormHTML() {
   if (M.lifestyleDone) {
     return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('thanks')}</span>
       <h3>${tr('lifeDoneTitle')}</h3>
-      <p class="lead" style="margin-top:14px">${tr('lifeDoneLead')}</p></div>`;
+      <p class="lead" style="margin-top:14px">${tr('lifeDoneLead')}</p>
+      <button type="button" class="btn ghost" style="margin-top:20px" data-act="mskipdata">${tr('labDoneShowSlot')}</button></div>`;
   }
   return `<span class="eyebrow">${tr('lifeEyebrow')}</span><h3>${tr('lifeTitle')}</h3>
     <p class="lead" style="margin-top:12px">${tr('lifeLead')}</p>
@@ -2213,6 +2362,7 @@ function lifestyleFormHTML() {
         ? `<p class="fsec">${tr('lifeDietSec')}</p><p class="fine">${tr('lifeDietFine')}</p><div class="ufrow one">${uf(q[0], tr(q[1]), { placeholder: tr(q[2]) })}</div>`
         : `<div class="ufrow one">${uf(q[0], tr(q[1]), { placeholder: tr(q[2]) })}</div>`)).join('')}
       <button type="button" class="btn pri" id="lifeBtn">${tr('btnSend')}</button>
+      <button type="button" class="btn ghost" style="margin-top:10px" data-act="mcancelmode">${tr('lifeBackBtn')}</button>
       <span class="err" id="manageErr" role="alert"></span>
     </div>`;
 }
@@ -2239,7 +2389,7 @@ async function submitLifestyle(btn) {
     ].map(r => r[0] + ': ' + (r[1] || '').toString().trim()).join('\n');
     await api('lifestyle', telo, 30000);
     S.manage = Object.assign({}, M, { lifestyleDone: true, needsLifestyle: false });
-    rerender();
+    rerender(); ukazPanel();
   } catch (x) {
     btn.disabled = false; btn.textContent = label;
     err(manageError(x));
@@ -2254,7 +2404,7 @@ async function submitLabData(btn) {
   if (!String(a.firstName || '').trim()) return err(tr('errIdFirstName'));
   if (!String(a.surname || '').trim()) return err(tr('errIdSurname'));
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a.birthDate || '')) return err(tr('errBirthDateShort'));
-  if (!/^\d{9,10}$/.test(rcOcistit(a.birthNumber))) return err(tr('errBirthNumber'));
+  const rc = rcChyba(); if (rc) return err(rc);
   if (!a.street || !a.city || !/^\d{3}\s?\d{2}$/.test((a.zip || '').trim())) return err(tr('errAddressFull'));
   /* Povinné otázky dotazníku. Popisek se bere ze stejného klíče jako
      v formuláři, takže hláška mluví přesně tím jazykem, v jakém se klient
@@ -2267,9 +2417,9 @@ async function submitLabData(btn) {
   const label = btn.textContent;
   btn.disabled = true; btn.textContent = tr('btnSending');
   try {
-    await api('labData', {
+    await api('labData', Object.assign(rcPayload(), {
       vs: M.vs, t: M.t, name: spojJmeno(a.firstName, a.surname), surname: String(a.surname || '').trim(),
-      birthDate: a.birthDate, birthNumber: a.birthNumber.trim(),
+      birthDate: a.birthDate,
       street: a.street.trim(), city: a.city.trim(),
       zip: (a.zip || '').replace(/\s/g, ''), insurance: (a.insurance || '').trim(), consent: true,
       meds: (a.meds || '').trim(), allergies: (a.allergies || '').trim(),
@@ -2279,10 +2429,10 @@ async function submitLabData(btn) {
       pastDrugs: (a.pastDrugs || '').trim(), diet: (a.diet || '').trim(), water: (a.water || '').trim(),
       alcohol: (a.alcohol || '').trim(), smoking: (a.smoking || '').trim(), limits: (a.limits || '').trim(),
       motivation: (a.motivation || '').trim()
-    }, 30000);
+    }), 30000);
     delete S.a.birthNumber;                     // v prohlížeči ho dál nedržíme
     S.manage = Object.assign({}, M, { dataDone: true, needsData: false });
-    rerender();
+    rerender(); ukazPanel();
   } catch (x) {
     btn.disabled = false; btn.textContent = label;
     err(manageError(x));
@@ -2298,6 +2448,41 @@ function manageWhen(iso) {
   return `${dateLong(d)}, ${hhmm(d)}`;
 }
 
+function novaRezervaceUrl(M) {
+  const u = new URL(window.location.pathname, window.location.origin);
+  if (M.kind === 'exam') u.searchParams.set('kind', 'exam');
+  if (M.screeningId) u.searchParams.set('id', M.screeningId);
+  if (LANG !== 'cs') u.searchParams.set('lang', LANG);
+  return u.toString();
+}
+/* Co klient ještě dluží: údaje pro laboratoř, nebo otázky o životním stylu.
+   Do 31. 12. 2026 se dotazník ukázal místo termínu, a kdo ho nevyplnil, ten se
+   k přesunu, zrušení ani k potvrzení odběru nedostal. Teď je to rámeček nad
+   termínem a dotazník se otevře až na klepnutí. */
+function dluhHTML() {
+  const M = S.manage, lab = !!M.needsData;
+  if (!lab && !M.needsLifestyle) return '';
+  return `<div class="labask">
+    <p class="small-caps">${tr(lab ? 'intakeEyebrow' : 'lifeEyebrow')}</p>
+    <p class="lead" style="margin-top:8px">${tr(lab ? 'labOpenLead' : 'lifeOpenLead')}</p>
+    <button type="button" class="btn pri" style="margin-top:14px" data-act="${lab ? 'mlab' : 'mlife'}">${tr('lifeOpenBtn')}</button>
+  </div>`;
+}
+
+/* Nezaplacená rezervace: karta, když je brána ještě otevřená, a vždycky údaje
+   k převodu. Bez toho stránka jen hlásila, že se čeká na úhradu. */
+function zaplatitHTML() {
+  const M = S.manage;
+  if (M.status !== 'čeká na platbu' || !M.pay) return '';
+  return `<div class="labask">
+    <p class="small-caps">${tr('payEyebrow')}</p>
+    ${M.pay.url ? `<a class="btn pri" style="margin-top:14px" href="${esc(M.pay.url)}">${tr('payCardBtn')}</a>
+    <p class="fine" style="margin-top:10px">${tr('payCardFine')}</p>` : ''}
+    <dl class="summ" style="margin-top:14px"><dt>${tr('summAmount')}</dt><dd>${money(M.amount)}</dd>
+      <dt>${tr('payAccount')}</dt><dd>${esc(M.pay.account || '2801448429/2010')}</dd>
+      <dt>${tr('payVs')}</dt><dd>${esc(M.vs)}</dd></dl>
+  </div>`;
+}
 function managePanelHTML() {
   const M = S.manage;
   if (M.loading) return `<span class="eyebrow">${tr('mYourSlot')}</span><h3>${tr('mLoading')}</h3>`;
@@ -2307,27 +2492,35 @@ function managePanelHTML() {
     <button type="button" class="btn ghost" style="margin-top:18px" data-act="restart">${tr('navRestart')}</button>`;
   if (M.done === 'cancel') return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('mCancelled')}</span>
     <h3>${tr('mCancelledTitle')}</h3>
-    <p class="lead" style="margin-top:14px">${tr('mCancelledLead')}</p>
-    <button type="button" class="btn pri" style="margin-top:20px" data-act="restart">${tr('mPickNewBtn')}</button></div>`;
+    ${/* Zaplacený termín se nekupuje znovu, nový domlouvá klinika (stejně to říká
+         e-mail o zrušení). Nezaplacený si klient prostě vybere jiný, a to toho
+         samého druhu. */ M.status === 'potvrzeno'
+      ? `<p class="lead" style="margin-top:14px">${tr('mCancelledPaid')}</p>
+    <a class="btn pri" style="margin-top:20px" href="mailto:${esc(CFG.email)}?subject=${encodeURIComponent(tr('mWriteUsSubject') + ' · ' + M.vs)}">${tr('mWriteUsBtn')}</a></div>`
+      : `<p class="lead" style="margin-top:14px">${tr('mCancelledLead')}</p>
+    <a class="btn pri" style="margin-top:20px" href="${esc(novaRezervaceUrl(M))}">${tr('mPickNewBtn')}</a></div>`}`;
   if (M.done === 'reschedule') return `<div class="success"><div class="tick">${icon('i-check')}</div><span class="eyebrow">${tr('mMoved')}</span>
     <h3>${tr('mMovedTitle')}</h3>
     <p class="lead" style="margin-top:14px">${tr('mMovedLead', manageWhen(M.slot), M.type)}</p>
     <p class="lead" style="margin-top:12px">${tr('mMovedMail')}</p></div>`;
 
-  if ((M.needsData || M.dataDone) && M.mode !== 'reschedule' && M.mode !== 'cancel') return labFormHTML();
+  if (M.dataDone || (M.needsData && M.mode === 'lab')) return labFormHTML();
   /* Lifestyle anamnéza. Totožnost a údaje pro laboratoř už máme z objednávky,
      tohle je to ostatní — podle čeho se staví program. Nespěchá a nic
      neblokuje, proto se ptá až tady a ne před platbou. */
-  if ((M.needsLifestyle || M.lifestyleDone) && M.mode !== 'reschedule' && M.mode !== 'cancel') return lifestyleFormHTML();
+  if (M.lifestyleDone || (M.needsLifestyle && M.mode === 'life')) return lifestyleFormHTML();
 
+  // Zrušená rezervace nebo rezervace bez termínu: žádné „Invalid Date“ a nic k přesunu.
+  if (!M.slot) return `<span class="eyebrow">${tr('mYourSlot')}</span><h3>${tr('mNoSlotTitle')}</h3>
+    <p class="lead" style="margin-top:12px">${tr('mNoSlotLead')}</p>` + dluhHTML() + docsHTML();
   const head = `<span class="eyebrow">${tr('mYourSlot')}</span><h3>${esc(manageWhen(M.slot))}</h3>
-    <p class="lead" style="margin-top:12px">${tr('mHeadLine', M.type, M.status)}</p>`;
+    <p class="lead" style="margin-top:12px">${tr('mHeadLine', M.type, M.status, isExam() ? CFG.examDuration : CFG.duration)}</p>`;
 
   /* Termín po konci konzultace měnit nelze, pokud klinika neoznačila, že klient
      nedorazil — „už proběhla" je na to jiná věta než „zbývá méně než".
      Počet hodin se bere z rezervace: stávalo tu natvrdo „méně než hodina",
      což bylo o jedenáct hodin vedle a klient podle toho čekal. */
-  if (!M.changeable) return head +
+  if (!M.changeable) return head + zaplatitHTML() + dluhHTML() + labHTML() + docsHTML() +
     `<p class="fine" style="margin-top:18px">${new Date(M.slot).getTime() < Date.now()
       ? tr('mPastNoChange')
       : tr('mTooSoon', M.minHours || (isExam() ? 12 : 8))}${tr('mCallUs')}</p>`;
@@ -2337,14 +2530,14 @@ function managePanelHTML() {
     ${S.booking.slot ? `<p class="picked">${icon('i-check')}<span>${tr('mNewIs', manageWhen(S.booking.slot))}</span></p>` : ''}
     <button type="button" class="btn pri" id="reschedBtn" style="margin-top:18px"${S.booking.slot ? '' : ' disabled'}>${tr('btnMove')}</button>
     <button type="button" class="btn ghost" style="margin-top:10px" data-act="mcancelmode">${tr('mBack')}</button>
-    <span class="err" id="manageErr" role="alert"></span>`;
+    <span class="err" id="manageErr" role="alert">${esc(hlaska)}</span>`;
 
-  if (M.mode === 'cancel') return head + `<p class="lead" style="margin-top:20px">${tr('mCancelAsk')}</p>
+  if (M.mode === 'cancel') return head + `<p class="lead" style="margin-top:20px">${tr(M.status === 'potvrzeno' ? 'mCancelAsk' : 'mCancelAskFree')}</p>
     <button type="button" class="btn soft-crit" id="cancelBtn" style="margin-top:18px">${tr('btnCancelYes')}</button>
     <button type="button" class="btn ghost" style="margin-top:10px" data-act="mcancelmode">${tr('mBack')}</button>
     <span class="err" id="manageErr" role="alert"></span>`;
 
-  return head + labHTML() + docsHTML() + `<button type="button" class="btn pri" style="margin-top:22px" data-act="mreschedule">${tr('btnMove')}</button>
+  return head + zaplatitHTML() + dluhHTML() + labHTML() + docsHTML() + `<button type="button" class="btn pri" style="margin-top:22px" data-act="mreschedule">${tr('btnMove')}</button>
     <button type="button" class="btn ghost" style="margin-top:10px" data-act="mcancel">${tr('mCancelBtn')}</button>
     <p class="fine" style="margin-top:16px">${new Date(M.slot).getTime() < Date.now()
       ? tr('mMissedFine')
@@ -2368,13 +2561,17 @@ function labHTML() {
   </div>`;
 }
 
-async function loadManage(vs, t) {
+async function loadManage(vs, t, mode) {
   S.manage = { vs, t, loading: true };
   rerender();
   try {
     const j = await api('booking', { vs, t }, 20000);
-    S.manage = Object.assign({ vs, t }, j);
+    S.manage = Object.assign({ vs, t, mode: mode || null }, j);
     S.booking.type = j.type;
+    /* Druh rezervace zná server, v odkazu z e-mailu není. Bez tohohle se u vyšetření
+       nabízely termíny konzultací a server každý přesun odmítl. */
+    if (j.kind === 'exam' || j.kind === 'consult') { S.kind = j.kind; slotCache = null; }
+    S.hasSex = !!j.hasSex;
     predvyplnJmeno(j.name, j.surname);
     if (j.street && !S.a.street) S.a.street = j.street;
     if (j.city && !S.a.city) S.a.city = j.city;
@@ -2391,6 +2588,8 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button, a'); if (!b) return;
   if (b.dataset.lang) { setLang(b.dataset.lang); return; }
   if (b.dataset.act === 'restart') { resetAll(); return; }
+  if (b.dataset.act === 'overitznovu') { overMarcela(); return; }
+  if (b.dataset.sex) { S.a.sex = b.dataset.sex; rerender(); return; }
   /* Zkratka k lékaři. Marcelovo zadání 26. 11. 2026: kdo má jasno, nemusí
      platit konzultaci a jde rovnou na vyšetření. Celá cesta už existuje
      (kind=exam), jen do ní nevedla žádná cesta ze stránky. Přepíná se v jednom
@@ -2413,14 +2612,16 @@ document.addEventListener('click', async e => {
     window.location.href = u.toString();
     return;
   }
-  if (b.dataset.btype) { S.booking.type = b.dataset.btype; S.booking.slot = null; slotCache = null; rerender(); if (b.dataset.btype !== 'advisor') loadSlots(); return; }
+  if (b.dataset.btype || b.dataset.day || b.dataset.slot) hlaska = '';
+  if (b.dataset.btype) { if ((S.booking.type === 'advisor') !== (b.dataset.btype === 'advisor')) bezSouhlasu(); S.booking.type = b.dataset.btype; S.booking.slot = null; slotCache = null; rerender(); if (b.dataset.btype !== 'advisor') loadSlots(); return; }
   if (b.dataset.day) { S.booking.day = b.dataset.day; S.booking.slot = null; rerender(); return; }
   if (b.dataset.slot) { S.booking.slot = b.dataset.slot; rerender(); return; }
   if (b.dataset.act === 'slotsretry') { slotCache = null; rerender(); return; }
   if (b.id === 'bookBtn') { await submitBooking(b); return; }
-  if (b.dataset.act === 'mreschedule') { S.manage.mode = 'reschedule'; S.booking.slot = null; S.booking.day = null; slotCache = null; rerender(); loadSlots(); return; }
+  if (b.dataset.act === 'mlab' || b.dataset.act === 'mlife') { S.manage.mode = b.dataset.act.slice(1); rerender(); ukazPanel(); return; }
+  if (b.dataset.act === 'mreschedule') { hlaska = ''; S.manage.mode = 'reschedule'; S.booking.slot = null; S.booking.day = null; slotCache = null; rerender(); loadSlots(); return; }
   if (b.dataset.act === 'mcancel') { S.manage.mode = 'cancel'; rerender(); return; }
-  if (b.dataset.act === 'mcancelmode') { S.manage.mode = null; rerender(); return; }
+  if (b.dataset.act === 'mcancelmode') { S.manage.mode = null; rerender(); ukazPanel(); return; }
   if (b.dataset.act === 'mlabdone') {
     const M = S.manage || {};
     b.disabled = true;
@@ -2439,12 +2640,12 @@ document.addEventListener('click', async e => {
   if (b.id === 'cancelBtn') { await submitCancel(b); return; }
   if (b.id === 'labBtn') { await submitLabData(b); return; }
   if (b.id === 'lifeBtn') { await submitLifestyle(b); return; }
-  if (b.dataset.act === 'mskipdata') { S.manage.needsData = false; S.manage.dataDone = false; rerender(); return; }
-  if (b.dataset.act === 'labnow') {
+  if (b.dataset.act === 'mskipdata') { S.manage.mode = null; S.manage.dataDone = false; S.manage.lifestyleDone = false; rerender(); ukazPanel(); return; }
+  if (b.dataset.act === 'labnow' || b.dataset.act === 'lifenow') {
     const u = S.booking.manageUrl || '';
     const q = new URLSearchParams(u.split('?')[1] || '');
     const vs = q.get('vs') || (S.booking.hold && S.booking.hold.vs), t = q.get('t');
-    if (vs && t) { loadManage(vs, t); } else if (u) { location.href = u; }
+    if (vs && t) { loadManage(vs, t, b.dataset.act === 'labnow' ? 'lab' : 'life'); } else if (u) { location.href = u; }
     return;
   }
 });
@@ -2454,7 +2655,11 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.dataset.consent) { S.a[t.dataset.consent] = t.checked; save(); }
+  if (t.dataset.consent) {
+    S.a[t.dataset.consent] = t.checked;
+    save();
+    if (t.dataset.consent === 'noRc') { delete S.a.birthNumber; rerender(); }
+  }
 });
 
 /* ---------- termíny ---------- */
@@ -2515,31 +2720,35 @@ const BOOK_ERRORS = {
   /* Řetězec zakončený mezerou si nechá přilepit telefonní číslo. */
   sheet_missing: ['Rezervační systém se právě připravuje. Zavolejte nám prosím na ',
     'The booking system is being set up. Please call us on ',
-    'Система записи сейчас настраивается. Позвоните нам, пожалуйста, по номеру +420 775 481 700.'],
+    'Система записи сейчас настраивается. Напишите нам, пожалуйста, на info@aeternumclinic.cz.'],
   calendar_missing: ['Rezervační systém se právě připravuje. Zavolejte nám prosím na ',
     'The booking system is being set up. Please call us on ',
-    'Система записи сейчас настраивается. Позвоните нам, пожалуйста, по номеру +420 775 481 700.'],
+    'Система записи сейчас настраивается. Напишите нам, пожалуйста, на info@aeternumclinic.cz.'],
   rate_limited: ['Příliš mnoho pokusů. Zkuste to prosím za chvíli.',
     'Too many attempts. Please try again in a moment.',
     'Слишком много попыток. Попробуйте, пожалуйста, чуть позже.'],
   too_many: ['Další rezervaci teď založit nejde. Pokud už máte termín, který čeká na platbu, dokončete prosím ten, nebo nám zavolejte na +420 775 481 700.',
     'We cannot open another booking right now. If you already have a slot waiting for payment, please finish that one, or call us on +420 775 481 700.',
-    'Сейчас оформить ещё одну запись нельзя. Если у вас уже есть запись, которая ждёт оплаты, завершите, пожалуйста, её или позвоните нам по номеру +420 775 481 700.'],
+    'Сейчас оформить ещё одну запись нельзя. Если у вас уже есть запись, которая ждёт оплаты, завершите, пожалуйста, её или напишите нам на info@aeternumclinic.cz.'],
   need_screening: ['Konzultace s Marcelem AI navazuje na vyplněný e-screening. Vyplňte ho prosím nejdřív, nebo si vyberte konzultanta.',
     'A consultation with Marcel AI builds on a completed e-screening. Please complete the e-screening first, or choose a live coordinator.',
-    'Для консультации с Marcel AI нужен заполненный e-скрининг. Сначала заполните его, пожалуйста, или выберите консультацию с координатором.'],
+    'Для консультации с Marcel AI нужен заполненный e-скрининг. Сначала заполните его, пожалуйста.'],
   contra_block: ['Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme. Zavolejte nám prosím na +420 775 481 700, Vaše možnosti rádi probereme.',
     'Based on your questionnaire we cannot offer you the therapy. Please call us on +420 775 481 700 and we will gladly go through your options.',
-    'Судя по вашей анкете, мы не можем предложить вам терапию. Позвоните нам, пожалуйста, по номеру +420 775 481 700, и мы обсудим, какие у вас есть варианты.'],
+    'Судя по вашей анкете, мы не можем предложить вам терапию. Напишите нам, пожалуйста, на info@aeternumclinic.cz, и мы обсудим, какие у вас есть варианты.'],
   advisor_contra: ['Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme, a konzultaci bychom Vám tedy prodávali zbytečně. Zavolejte nám prosím na +420 775 481 700.',
     'Based on your questionnaire we cannot offer you the therapy, so selling you a consultation would serve no purpose. Please call us on +420 775 481 700.',
-    'Судя по вашей анкете, мы не можем предложить вам терапию, поэтому платить за консультацию вам нет смысла. Позвоните нам, пожалуйста, по номеру +420 775 481 700.'],
+    'Судя по вашей анкете, мы не можем предложить вам терапию, поэтому платить за консультацию вам нет смысла. Напишите нам, пожалуйста, на info@aeternumclinic.cz.'],
   advisor_off: ['Marcela AI právě dolaďujeme. Vyberte si prosím konzultanta, online nebo osobně v Praze.',
     'Marcel AI is being fine-tuned right now. Please choose a live coordinator, online or in person in Prague.',
-    'Marcel AI сейчас дорабатывается. Выберите, пожалуйста, консультацию с координатором, онлайн или лично в Праге.']
+    'Marcel AI сейчас дорабатывается. Напишите нам, пожалуйста, на info@aeternumclinic.cz, и мы сообщим, когда он снова будет доступен.']
 };
+/* Chyby v údajích pro laboratoř. Server je vrací i z objednávky vyšetření
+   a klient do 31. 12. 2026 dostal jen obecné „něco se nepovedlo“. */
+const BOOK_POLE = { bad_height: 'errHeight', bad_weight: 'errWeight', bad_birthdate: 'errBirthDate', need_advisor: 'ruNejdriv' };
 function bookError(x) {
-  const pair = BOOK_ERRORS[x && x.code];
+  if (BOOK_POLE[x && x.code]) return tr(BOOK_POLE[x.code]);
+  const pair = BOOK_ERRORS[x && x.code] || (/^rc_/.test((x && x.code) || '') ? MANAGE_ERRORS[x.code] : null);
   const m = pair && pick(pair);
   if (m) return m.endsWith(' ') ? m + CFG.phone + '.' : m;
   return tr('errGenericBook');
@@ -2605,11 +2814,13 @@ async function submitBooking(btn) {
     S.booking.hold = hold;
     // Kdo si konzultaci koupil dřív a vrátil se, nemá platit podruhé.
     if (hold.alreadyPaid) { S.booking.paid = true; S.booking.advisorUrl = hold.advisorUrl || ''; }
-    rerender();
+    hlaska = '';
+    rerender(); ukazPanel();
   } catch (x) {
     btn.disabled = false; cleanup();
     err(bookError(x));
-    if (x && x.code === 'slot_taken') { slotCache = null; S.booking.slot = null; loadSlots(); }
+    if (x && x.code === 'slot_taken') { hlaska = bookError(x); slotCache = null; S.booking.slot = null; loadSlots(); }
+    if (x && x.code === 'need_advisor') { S.advisorOk = false; srovnejDruh(); rerender(); ukazPanel(); }
   }
 }
 
@@ -2665,9 +2876,11 @@ function startPolling() {
         if (j.advisorUrl) S.booking.advisorUrl = j.advisorUrl;
         if (j.kind === 'advisor') S.booking.type = 'advisor';
         S.booking.needsData = !!j.needsData;
+        S.booking.needsLifestyle = !!j.needsLifestyle;
         if (j.minHours) S.booking.minHours = j.minHours;
-        if (j.email && !S.a.email) S.a.email = j.email;
-        rerender();
+        // Kam potvrzení odešlo, ví server. V prohlížeči může ležet jiná adresa.
+        if (j.email) S.a.email = j.email;
+        rerender(); ukazPanel();
       } else if (j.expired) {
         clearInterval(pollTimer);
         S.verifying = false;
@@ -2721,7 +2934,7 @@ function stopHTML() {
 
 /* Údaje ze screeningu, když přijde odkaz z e-mailu (?id=…). */
 async function prefill() {
-  if (!CFG.apiUrl || !S.screeningId || S.a.email) return;
+  if (!CFG.apiUrl || !S.screeningId || (S.a.email && !ruBezMarcela())) return;
   try {
     const j = await api('lookup', { id: S.screeningId }, 15000);
     predvyplnJmeno(j.name, j.surname);
@@ -2733,8 +2946,28 @@ async function prefill() {
     if (Number(j.weight) > 0 && !S.a.weight) S.a.weight = Number(j.weight);
     S.conditional = String(j.conditional || '').trim();
     S.released = !!j.released;
+    S.hasSex = !!j.hasSex;
+    S.advisorOk = !!j.advisorOk;
+    srovnejDruh();
     rerender();
-  } catch (e) { /* odkaz může být starý, formulář se vyplní ručně */ }
+  } catch (e) {
+    /* odkaz může být starý, formulář se vyplní ručně */
+    return e;
+  }
+}
+/* Rusky a s odkazem na vyšetření: nejdřív se zeptáme, jestli klient prošel
+   Marcelem AI. Do odpovědi se neukazuje ani jedno, ať mu obrazovka neposkočí. */
+async function overMarcela() {
+  const ptat = ruBezMarcela() && CFG.apiUrl && S.screeningId && !S.manage && !S.booking.hold && !S.booking.paid;
+  S.neovereno = false;
+  if (!ptat) { srovnejDruh(); return prefill(); }
+  S.overuji = true; rerender();
+  const e = await prefill();
+  S.overuji = false;
+  // Kód má jen odpověď serveru. Výpadek sítě nesmí poslat klienta platit konzultaci podruhé.
+  S.neovereno = !!(e && !e.code);
+  srovnejDruh();
+  rerender();
 }
 
 /* Začátek odznovu. Nezaplacený termín zůstává blokovaný, dokud nevyprší,
@@ -2743,9 +2976,12 @@ function resetAll() {
   const pending = S.booking && S.booking.hold && !S.booking.paid;
   if (pending && !confirm(tr('confirmRestart'))) return;
   clearInterval(pollTimer);
-  slotCache = null;
+  slotCache = null; hlaska = '';
+  const marcel = S.advisorOk;
   S = blank();
+  S.advisorOk = marcel;
   try { sessionStorage.removeItem(CFG.storageKey); } catch (e) {}
+  srovnejDruh();
   rerender();
   window.scrollTo(0, 0);
 }
@@ -2816,11 +3052,13 @@ function setLang(l) {
   if (l === LANG) return;
   LANG = l;
   S.lang = l;
+  srovnejDruh();
   save();
   applyLang();
   /* Překreslí se celá obrazovka. Vyplněné odpovědi drží `S.a` a termín
      `S.booking`, takže přepnutí uprostřed vyplňování nic nesmaže. */
   rerender();
+  if (ruBezMarcela()) overMarcela();
 }
 function applyLang() {
   document.documentElement.lang = LANG;
@@ -2860,13 +3098,20 @@ if (URLP.get('v')) S.plan = URLP.get('v');
    rezervoval konzultaci a pak otevřel odkaz na vyšetření, musí dostat
    vyšetření — a rozdělanou volbu formy a termínu k tomu zahodíme, patřila
    k něčemu jinému. */
-const kindFromUrl = urlKind();
+S.overuji = false; S.neovereno = false;
+if (S.manage) S.manage = null;                 // správa termínu žije jen na adrese s vs a t
+/* Rusky se k lékaři jde až po Marcelovi AI. Kdo ho v téhle záložce zaplatil
+   a otevře odkaz na vyšetření, nesmí zůstat u starého potvrzení konzultace:
+   zahodí se a server se zeptá, jestli už k lékaři smí. */
+if (ruBezMarcela() && S.booking.paid) S.booking = { type: null, slot: null, day: null };
+const kindFromUrl = ruBezMarcela() ? 'consult' : urlKind();
 if (S.kind !== kindFromUrl) {
-  S.kind = kindFromUrl;
+  S.kind = kindFromUrl; bezSouhlasu();
   S.booking = { type: null, slot: null, day: null };
   slotCache = null;
   save();
 }
+srovnejDruh();
 applyLang();
 
 /* Podpis platby z návratové adresy. Bez něj server vrátí jen „zaplaceno“, žádné
@@ -2894,6 +3139,11 @@ if (attAction && manageVs && manageT) {
   if (manageVs && manageT) { S.booking = { type: null, slot: null, day: null }; loadManage(manageVs, manageT); }
 
   const paidVs = URLP.get('paid');
+  /* V prohlížeči může ležet starší zaplacená objednávka. Bez jejího zahození by
+     klient po zaplacení té další viděl potvrzení a odkaz z té minulé. */
+  if (paidVs && S.booking.paid && !(S.booking.hold && String(S.booking.hold.vs) === paidVs)) {
+    S.booking = { type: null, slot: null, day: null };
+  }
   if (paidVs && !S.booking.paid) {
     if (!S.booking.hold || S.booking.hold.vs !== paidVs) S.booking.hold = { vs: paidVs, amount: kindPrice() };
     S.verifying = true;
@@ -2902,7 +3152,8 @@ if (attAction && manageVs && manageT) {
   vezmiPodpisPlatby();
   rerender();
   if (S.verifying) startPolling();
-  prefill();
+  if (S.verifying || paidVs) ukazPanel();
+  overMarcela();
 }
 
 /* ---------- české sirotky ----------------------------------------------
