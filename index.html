@@ -724,6 +724,9 @@ const T = {
   ],
 
   /* ── zaplacená AI konzultace ── */
+  /* Úplná stopka pod BMI 20. Text pod nadpisem je BOOK_ERRORS.contra_block. */
+  stopEyebrow: ['Rezervace', 'Booking'],
+  stopTitle: ['Termín Vám nabídnout nemůžeme', 'We cannot offer you an appointment'],
   okPaid: ['Zaplaceno', 'Paid'],
   advReadyTitle: ['Konzultace je připravená', 'Your consultation is ready'],
   advReadyLead: [
@@ -1312,6 +1315,7 @@ function panelHTML() {
   }
   if (S.verifying && B.hold) return verifyHTML();
   if (B.hold) return paymentHTML();
+  if (nizkeBmi()) return stopHTML();
 
   /* U vyšetření se nevybírá mezi AI a člověkem — vyšetřuje lékař. Volí se
      jen forma, a to obě: lékař má v obou případech stejné podklady. */
@@ -1326,12 +1330,7 @@ function panelHTML() {
       ${!S.odkonzultace ? '' : `<p class="fine" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">${tr('backToConsultAsk')}<button type="button" class="linkbtn" data-act="radejikonzultace">${tr('backToConsultLink')}</button></p>`}`;
   }
 
-  /* Pod BMI 20 nenabízíme Marcela AI, jen konzultaci s konzultantem: takového
-     klienta je potřeba posoudit individuálně a to je rozhovor s člověkem.
-     Míry sem chodí ze screeningu přes lookup. Když je neznáme, nabídka zůstane
-     celá — je to zámek na líné cestě, stejně jako kontrola kontraindikace.
-     Zrcadlí podHranici() v aeternum-screening/index.html. */
-  const ai = (CFG.advisorEnabled || CFG.advisorSoon) && !podHranici();
+  const ai = CFG.advisorEnabled || CFG.advisorSoon;
   return `<h3 class="grad" style="margin-top:0">${tr('consultPanelTitle')}</h3>
     ${priceHTML(B.type)}
     ${!B.type ? `<p class="fine" style="margin-bottom:clamp(12px,calc(1*var(--u)),calc(18px*var(--k)))">${tr('consultPickForm')}</p>` : ''}
@@ -1344,11 +1343,11 @@ function panelHTML() {
       <button type="button" data-btype="osobne" aria-pressed="${B.type === 'osobne'}"><b>${tr('optCoordPrague')}</b><i>${money(CFG.price)}</i></button>
     </div>
     ${B.type === 'advisor' ? advisorHTML() : B.type ? koordinatorHTML() + slotsHTML() : ''}
-    ${podHranici() ? '' : `<div class="skip">
+    <div class="skip">
       <p class="skip-head">${tr('skipHead')}</p>
       <button type="button" class="btn lime sm" data-act="rovnouklekari">${tr('skipBtn')}</button>
       <p class="fine">${tr('skipFine')}</p>
-    </div>`}`;
+    </div>`;
 }
 
 /* Cenu ukazujeme velkým písmem až po volbě — dokud si klient nevybere, stojí
@@ -2121,14 +2120,7 @@ const BOOK_ERRORS = {
   advisor_contra: ['Podle Vašeho dotazníku Vám terapii nabídnout nemůžeme, a konzultaci bychom Vám tedy prodávali zbytečně. Zavolejte nám prosím na +420 775 481 700.',
     'Based on your questionnaire we cannot offer you the therapy, so selling you a consultation would serve no purpose. Please call us on +420 775 481 700.'],
   advisor_off: ['Marcela AI právě dolaďujeme. Vyberte si prosím konzultanta, online nebo osobně v Praze.',
-    'Marcel AI is being fine-tuned right now. Please choose a live coordinator, online or in person in Prague.'],
-  /* Pod BMI 20 je konzultace s konzultantem povinná. Stránka zkratku ani
-     Marcela AI takovému klientovi nenabízí (podHranici()), ale když přijde
-     ze starého odkazu nebo s čerstvějším dotazníkem, odmítne ho server. */
-  consult_first: ['Vstupní konzultaci u Vás přeskočit nejde. Objednejte si prosím konzultaci s konzultantem, online nebo osobně v Praze; na vyšetření se objednáte po ní.',
-    'The initial consultation cannot be skipped in your case. Please book a consultation with a coordinator, online or in person in Prague; you can book the examination afterwards.'],
-  consult_human: ['U Vašeho BMI potřebujeme konzultaci se živým konzultantem, Marcel AI ji nezastoupí. Vyberte si prosím konzultanta, online nebo osobně v Praze.',
-    'With your BMI we need a consultation with a live coordinator; Marcel AI cannot stand in for it. Please choose a coordinator, online or in person in Prague.']
+    'Marcel AI is being fine-tuned right now. Please choose a live coordinator, online or in person in Prague.']
 };
 function bookError(x) {
   const pair = BOOK_ERRORS[x && x.code];
@@ -2288,17 +2280,24 @@ async function api(action, data, timeoutMs = 30000) {
   } finally { clearTimeout(t); }
 }
 
-/* Je klientovi povinná konzultace s živým konzultantem? Míry známe ze
-   screeningu; bez nich vrací false, protože hádat se nemá.
+/* Pod BMI 20 je úplná stopka: žádná konzultace, žádný Marcel AI, žádné
+   vyšetření. Míry známe ze screeningu nebo z objednávky; bez nich se
+   nezastavuje, protože hádat se nemá. Koho pustil lékař (sloupec „Rezervaci
+   povolil“, sem chodí jako `released`), toho stránka pustí taky.
 
-   Marcel 27. 12. 2026: hranice spadla z 25 na 20. V pásmu 20 až 25 se chodí
-   rovnou k lékaři. Musí se shodovat s CONSULT_BMI ve skriptu a s BMI_KONZULTACE
-   v aeternum-screening. */
-const BMI_KONZULTACE = 20;
-function podHranici() {
+   Zadání Marcela 31. 12. 2026, do té doby tu byla povinná konzultace. Hranice
+   se musí shodovat se STOP_BMI ve skriptu a s BMI_LOW v aeternum-screening. */
+const STOP_BMI = 20;
+function nizkeBmi() {
   const h = Number(S.a.height) || 0, w = Number(S.a.weight) || 0;
-  if (!(h > 50 && w > 20)) return false;
-  return (w / Math.pow(h / 100, 2)) < BMI_KONZULTACE;
+  if (S.released || !(h > 50 && w > 20)) return false;
+  // Na jedno desetinné místo, stejně jako server a screening.
+  return Math.round(w / Math.pow(h / 100, 2) * 10) / 10 < STOP_BMI;
+}
+function stopHTML() {
+  return `<div class="success"><span class="eyebrow">${tr('stopEyebrow')}</span>
+    <h3>${tr('stopTitle')}</h3>
+    <p class="lead" style="margin-top:14px">${esc(bookError({ code: 'contra_block' }))}</p></div>`;
 }
 
 /* Údaje ze screeningu, když přijde odkaz z e-mailu (?id=…). */
@@ -2314,6 +2313,7 @@ async function prefill() {
     if (Number(j.height) > 0 && !S.a.height) S.a.height = Number(j.height);
     if (Number(j.weight) > 0 && !S.a.weight) S.a.weight = Number(j.weight);
     S.conditional = String(j.conditional || '').trim();
+    S.released = !!j.released;
     rerender();
   } catch (e) { /* odkaz může být starý, formulář se vyplní ručně */ }
 }
