@@ -2519,10 +2519,50 @@ function fixOrphans(root) {
   for (let n = walk.nextNode(); n; n = walk.nextNode()) out.push(n);
   out.forEach(fixTextNode);
 }
+/* Slovo se spojovníkem se nesmí na konci řádku rozdělit: „GLP-“ a pod tím
+   „1“ vypadá jako chyba. Znak je obyčejný spojovník, pohromadě ho drží
+   značka <nobr>. Pevný spojovník U+2011 se nepoužívá, špatně se hledá
+   a kopíruje. Zadání Marcela 31. 12. 2026.
+   Bez lookbehindu, starší Safari by na něm shodilo celý skript. */
+const SPOJENE_RE = /(^|[^\p{L}\d@./-])(GLP-1(?:\/GIP)?|(?:\p{L}-\p{Ll}+|[Jj]o-jo|[Yy]o-yo|Meds-inclusive)(?![\p{L}\d@-]))/gu;
+const SPOJENE_SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, OPTION: 1, TITLE: 1, CODE: 1, NOBR: 1 };
+function drzSpojene(root) {
+  if (!root) return;
+  const uzly = [];
+  if (root.nodeType === 3) uzly.push(root);
+  else if (root.nodeType === 1) {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = w.nextNode(); n; n = w.nextNode()) uzly.push(n);
+  }
+  uzly.forEach(n => {
+    const p = n.parentElement;
+    if (!p || SPOJENE_SKIP[p.nodeName] || p.closest('svg,nobr') || n.data.indexOf('-') < 0) return;
+    const frag = document.createDocumentFragment();
+    let od = 0;
+    for (const m of n.data.matchAll(SPOJENE_RE)) {
+      const zac = m.index + m[1].length;
+      frag.append(n.data.slice(od, zac));
+      const x = document.createElement('nobr');
+      x.textContent = m[2];
+      frag.append(x);
+      od = m.index + m[0].length;
+    }
+    if (!od) return;
+    frag.append(n.data.slice(od));
+    /* Ve flexu a gridu by se z každého kusu textu stala samostatná položka
+       s mezerou okolo, tak se tam text drží v jednom obalu. */
+    if (/flex|grid/.test(getComputedStyle(p).display)) {
+      const obal = document.createElement('ae-text');
+      obal.append(frag);
+      n.replaceWith(obal);
+    } else n.replaceWith(frag);
+  });
+}
 try {
   fixOrphans(document.body);
+  drzSpojene(document.body);
   new MutationObserver(ms => {
-    ms.forEach(m => m.addedNodes.forEach(fixOrphans));
+    ms.forEach(m => m.addedNodes.forEach(n => { fixOrphans(n); drzSpojene(n); }));
   }).observe(document.body, { childList: true, subtree: true });
 } catch (e) { /* bez tohohle stránka funguje dál, jen se hůř láme */ }
 </script>
