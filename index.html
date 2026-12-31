@@ -795,7 +795,7 @@ const T = {
   stopEyebrow: ['Rezervace', 'Booking',
     'Запись'],
   stopTitle: ['Termín Vám nabídnout nemůžeme', 'We cannot offer you an appointment',
-    'Мы не можем предложить вам запись'],
+    'Мы не можем вас записать'],
   okPaid: ['Zaplaceno', 'Paid',
     'Оплачено'],
   advReadyTitle: ['Konzultace je připravená', 'Your consultation is ready',
@@ -1106,12 +1106,12 @@ const T = {
   lhutaForfeits: [
     n => `Termín si můžete přesunout nebo zrušit sami a zdarma, až do ${n} hodin před začátkem. Později už to nejde a uhrazená částka propadá.`,
     n => `You can reschedule or cancel the slot yourself, free of charge, up to ${n} hours before it starts. After that it is no longer possible and the amount paid is forfeited.`,
-    n => `Вы можете самостоятельно и бесплатно перенести или отменить запись не позднее чем за ${ruHodin(n)} до начала. Позже это уже невозможно, и оплаченная сумма пропадает.`
+    n => `Вы можете самостоятельно и бесплатно перенести или отменить запись не позднее чем за ${ruHodin(n)} до начала. Позже это уже невозможно, и оплаченная сумма не возвращается.`
   ],
   lhutaMoved: [
     n => `Termín si můžete přesunout nebo zrušit sami až do ${n} hodin před začátkem, později nám napište a posuneme ho. Uhrazená částka propadá jen tehdy, když se bez omluvy nedostavíte.`,
     n => `You can reschedule or cancel the slot yourself up to ${n} hours before it starts; after that, write to us and we will move it. The amount paid is forfeited only if you do not turn up and do not let us know.`,
-    n => `Вы можете самостоятельно перенести или отменить запись не позднее чем за ${ruHodin(n)} до начала. Если времени осталось меньше, напишите нам, и мы её перенесём. Оплаченная сумма пропадает, только если вы не придёте без предупреждения.`
+    n => `Вы можете самостоятельно перенести или отменить запись не позднее чем за ${ruHodin(n)} до начала. Если времени осталось меньше, напишите нам, и мы её перенесём. Оплаченная сумма не возвращается, только если вы не придёте и не предупредите нас.`
   ],
 
   /* ── jak dlouho termín držíme ── */
@@ -1128,7 +1128,7 @@ const T = {
   payTitleAdvisor: ['Konzultaci spustíte po zaplacení', 'The consultation starts once you have paid',
     'Консультация начнётся после оплаты'],
   payTitleSlot: ['Termín držíme pro Vás', 'We are holding the slot for you',
-    'Время за вами'],
+    'Время забронировано'],
   summConsultation: ['Konzultace', 'Consultation',
     'Консультация'],
   summSlot: ['Termín', 'Slot',
@@ -1208,7 +1208,7 @@ const T = {
   payAccount: ['Účet', 'Account',
     'Счёт'],
   payVs: ['Var. symbol', 'Payment reference',
-    'Код платежа (VS)'],
+    'Вариабельный символ (VS)'],
   payWaiting: ['Čekáme na platbu…', 'Waiting for your payment…',
     'Ждём оплату…'],
   qrFallback: ['QR kód najdete v e-mailu.', 'You will find the QR code in your email.',
@@ -1342,7 +1342,7 @@ const T = {
   phWater: ['1,5 l', '1.5 l',
     '1,5 л'],
   qAlcohol: ['Vztah k alkoholu', 'Your relationship with alcohol',
-    'Как у вас с алкоголем'],
+    'Употребляете ли вы алкоголь?'],
   phAlcohol: ['Nepiji / příležitostně', 'I do not drink / occasionally',
     'Не пью / изредка'],
   qSmoking: ['Kouření či nikotin', 'Smoking or nicotine',
@@ -1480,7 +1480,7 @@ const T = {
     'Отменить запись'],
   mMissedFine: ['Původní konzultace proběhla bez Vás, nový termín si vyberte, kdy se Vám hodí. Platit znovu nic nebudete.',
     'The original consultation went ahead without you. Choose a new slot whenever it suits you; you will not pay again.',
-    'Первая консультация прошла без вас. Выберите новое время, когда вам удобно. Платить ещё раз не нужно.'],
+    'На первой консультации мы с вами не встретились. Выберите новое время, когда вам удобно. Платить ещё раз не нужно.'],
   mAlwaysHere: [' Vždycky tady, ne telefonem.', ' Always here, not over the phone.',
     ' Это всегда делается здесь, а не по телефону.'],
 
@@ -1806,7 +1806,7 @@ function predvyplnJmeno(cele, prijmeni) {
 const ODPOVEDI_RU = {
   'ano': 'да', 'ne': 'нет', 'žádné': 'никакие',
   'nepije': 'не пью', 'příležitostně': 'изредка', 'pár skleniček týdně': 'несколько бокалов в неделю', 'skoro denně': 'почти каждый день',
-  'nekouří': 'не курю', 'kouří': 'курю', 'vape nebo nikotinové sáčky': 'вейп или никотиновые паучи', 'přestal(a) kouřit': 'уже не курю',
+  'nekouří': 'не курю', 'kouří': 'курю', 'vape nebo nikotinové sáčky': 'вейп или никотиновые пакетики', 'přestal(a) kouřit': 'уже не курю',
   'bez potíží': 'проблем нет', 'nadýmání': 'вздутие', 'zácpa': 'запоры', 'pálení žáhy / reflux': 'изжога или рефлюкс',
   'sedavé zaměstnání': 'сидячая работа', 'na nohou': 'много времени на ногах', 'směnný provoz': 'сменный график', 'nepravidelný režim': 'нерегулярный график'
 };
