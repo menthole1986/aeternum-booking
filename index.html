@@ -620,9 +620,10 @@ const CFG = {
   screeningUrl: 'https://screening.aeternumclinic.cz/',
   /* Zásady zpracování osobních údajů. Dřív bydlely na /terms-conditions,
      od prosince 2026 jsou na /gdpr a stará adresa vrací 404. Anglické
-     znění zatím nemá vlastní adresu: /en/gdpr sice existuje, ale je na ní
-     český text, proto u odkazů zůstává poznámka „(in Czech)“. */
+     a ruské znění má od ledna 2027 vlastní adresu, vybírá ji gdprUrl(). */
   gdprUrl: 'https://www.aeternumclinic.cz/gdpr',
+  gdprUrlEn: 'https://www.aeternumclinic.cz/en/gdpr',
+  gdprUrlRu: 'https://www.aeternumclinic.cz/ru/gdpr',
   storageKey: 'aeternum-booking-v1',
   pollMs: 8000
 };
@@ -658,7 +659,7 @@ const T = {
   navSite: ['Zpátky na web ›', 'Back to the website ›',
     'Назад на сайт ›'],
   footGdpr: ['Zásady zpracování osobních údajů', 'Personal data protection policy',
-    'Правила обработки персональных данных (на чешском языке)'],
+    'Правила обработки персональных данных'],
   titleConsult: ['Vstupní konzultace · Aeternum Clinic', 'Initial consultation · Aeternum Clinic',
     'Вводная консультация · Aeternum Clinic'],
   titleExam: ['Lékařské vyšetření · Aeternum Clinic', 'Medical examination · Aeternum Clinic',
@@ -1067,9 +1068,9 @@ const T = {
       : 'Телефон нужен для SMS с напоминанием за 24 часа до консультации, адрес для документа об оплате.')
   ],
   consentBook: [
-    () => `Souhlasím se zpracováním uvedených údajů za účelem rezervace ${isExam() ? 'vyšetření' : 'konzultace'} a s tím, aby mě Aeternum Clinic v této věci kontaktovala. Více v <a href="${CFG.gdprUrl}" target="_blank" rel="noopener" style="color:var(--ink)">zásadách zpracování osobních údajů</a>.`,
-    () => `I agree to the processing of the details given above in order to book the ${isExam() ? 'examination' : 'consultation'}, and to Aeternum Clinic contacting me about it. More in the <a href="${CFG.gdprUrl}" target="_blank" rel="noopener" style="color:var(--ink)">personal data protection policy</a>.`,
-    () => `Я даю согласие на обработку указанных данных для записи на ${isExam() ? 'осмотр' : 'консультацию'} и на то, чтобы Aeternum Clinic связывалась со мной по этому поводу. Подробнее в <a href="${CFG.gdprUrl}" target="_blank" rel="noopener" style="color:var(--ink)">правилах обработки персональных данных</a> (документ на чешском языке).`
+    () => `Souhlasím se zpracováním uvedených údajů za účelem rezervace ${isExam() ? 'vyšetření' : 'konzultace'} a s tím, aby mě Aeternum Clinic v této věci kontaktovala. Více v <a href="${gdprUrl()}" target="_blank" rel="noopener" style="color:var(--ink)">zásadách zpracování osobních údajů</a>.`,
+    () => `I agree to the processing of the details given above in order to book the ${isExam() ? 'examination' : 'consultation'}, and to Aeternum Clinic contacting me about it. More in the <a href="${gdprUrl()}" target="_blank" rel="noopener" style="color:var(--ink)">personal data protection policy</a>.`,
+    () => `Я даю согласие на обработку указанных данных для записи на ${isExam() ? 'осмотр' : 'консультацию'} и на то, чтобы Aeternum Clinic связывалась со мной по этому поводу. Подробнее в <a href="${gdprUrl()}" target="_blank" rel="noopener" style="color:var(--ink)">правилах обработки персональных данных</a>.`
   ],
   consentNowAdvisor: [
     'Chci konzultaci spustit hned po zaplacení. Beru na vědomí, že jakmile proběhne, peníze se už nevrací.',
@@ -2095,6 +2096,9 @@ function lhutaVeta(h, propada) {
   return propada ? tr('lhutaForfeits', n) : tr('lhutaMoved', n);
 }
 
+/* Zásady ve stejném jazyce, jakým právě mluví stránka. */
+function gdprUrl() { return LANG === 'ru' ? CFG.gdprUrlRu : LANG === 'en' ? CFG.gdprUrlEn : CFG.gdprUrl; }
+
 /* Odkaz na obchodní podmínky. Server posílá platnou adresu, CFG má zálohu;
    když ani jedno není, odkaz se neukáže — vést klienta na stránku, která
    neexistuje, je horší než neodkazovat nikam. */
@@ -3076,7 +3080,7 @@ function applyLang() {
   const lt = document.querySelector('.lang-toggle'); if (lt) lt.setAttribute('aria-label', isRu() ? 'Язык' : 'Jazyk / Language');
   const nr = document.getElementById('restartBtn'); if (nr) nr.textContent = tr('navRestart');
   const ws = document.getElementById('siteLink'); if (ws) ws.textContent = tr('navSite');
-  const gd = document.getElementById('gdprLink'); if (gd) gd.textContent = tr('footGdpr');
+  const gd = document.getElementById('gdprLink'); if (gd) { gd.textContent = tr('footGdpr'); gd.href = gdprUrl(); }
   applyKind();
 }
 
